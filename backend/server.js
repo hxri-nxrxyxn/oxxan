@@ -472,6 +472,7 @@ const checkoutOrderSchema = z.object({
 	email: z.string().email(),
 	phone: z.string().min(10),
 	address: z.string().min(1),
+	apt: z.string().optional(),
 	city: z.string().min(1),
 	state: z.string().min(1),
 	pin: z.string().regex(/^\d{6}$/, 'PIN code must be 6 digits'),
@@ -648,10 +649,36 @@ app.post('/api/create-order', async (req, res) => {
 			return res.status(400).json({ error: 'Invalid checkout details', details: parsed.error.issues });
 		}
 
-		const { customerName, email, phone, address, city, state, pin, items } = parsed.data;
+		const { customerName, email, phone, address, apt = '', city, state, pin, items } = parsed.data;
 		const pricing = validateAndPriceItems(items);
 		if (pricing.error) {
 			return res.status(pricing.status).json({ error: pricing.error });
+		}
+
+		// If user is signed in, save their latest delivery details for future checkouts
+		const authHeader = req.headers.authorization;
+		if (authHeader && authHeader.startsWith('Bearer ')) {
+			try {
+				const decoded = jwt.verify(authHeader.split(' ')[1], JWT_SECRET);
+				if (decoded?.email && decoded.role !== 'admin') {
+					db.prepare(`
+						UPDATE users
+						SET name = ?, phone = ?, address = ?, apt = ?, city = ?, state = ?, pin = ?
+						WHERE email = ?
+					`).run(
+						customerName.trim(),
+						phone.trim(),
+						address.trim(),
+						apt.trim(),
+						city.trim(),
+						state.trim(),
+						pin.trim(),
+						decoded.email
+					);
+				}
+			} catch {
+				// Ignore invalid/expired token for guest checkout
+			}
 		}
 
 		const razorpay = getRazorpayClient();
@@ -669,7 +696,7 @@ app.post('/api/create-order', async (req, res) => {
 			customerName: customerName.trim(),
 			email: email.trim(),
 			phone: phone.trim(),
-			address: address.trim(),
+			address: `${address.trim()} ${apt.trim()}`.trim(),
 			city: city.trim(),
 			state: state.trim(),
 			pin: pin.trim(),
@@ -882,6 +909,55 @@ app.post('/api/auth/signup', (req, res) => {
 		
 		const token = jwt.sign({ id: info.lastInsertRowid, name, email, role: 'user' }, JWT_SECRET, { expiresIn: '12h' });
 		res.json({ token, message: 'Account created successfully' });
+	} catch (err) {
+		res.status(500).json({ error: err.message });
+	}
+});
+
+app.get('/api/auth/me', authenticateUser, (req, res) => {
+	try {
+		const user = db.prepare('SELECT name, email, phone, address, apt, city, state, pin FROM users WHERE email = ?').get(req.user.email);
+		const lastOrder = db.prepare('SELECT customerName, phone, address, city, state, pin FROM orders WHERE email = ? ORDER BY createdAt DESC LIMIT 1').get(req.user.email);
+
+		return res.json({
+			name: user?.name || lastOrder?.customerName || req.user.name || '',
+			email: user?.email || req.user.email || '',
+			phone: user?.phone || lastOrder?.phone || '',
+			address: user?.address || lastOrder?.address || '',
+			apt: user?.apt || '',
+			city: user?.city || lastOrder?.city || '',
+			state: user?.state || lastOrder?.state || '',
+			pin: user?.pin || lastOrder?.pin || ''
+		});
+	} catch (err) {
+		res.status(500).json({ error: err.message });
+	}
+});
+
+app.put('/api/auth/profile', authenticateUser, (req, res) => {
+	try {
+		const { name, phone, address, apt, city, state, pin } = req.body ?? {};
+		db.prepare(`
+			UPDATE users
+			SET name = COALESCE(?, name),
+			    phone = ?,
+			    address = ?,
+			    apt = ?,
+			    city = ?,
+			    state = ?,
+			    pin = ?
+			WHERE email = ?
+		`).run(
+			name ? String(name).trim() : null,
+			phone ? String(phone).trim() : '',
+			address ? String(address).trim() : '',
+			apt ? String(apt).trim() : '',
+			city ? String(city).trim() : '',
+			state ? String(state).trim() : '',
+			pin ? String(pin).trim() : '',
+			req.user.email
+		);
+		return res.json({ message: 'Profile saved' });
 	} catch (err) {
 		res.status(500).json({ error: err.message });
 	}

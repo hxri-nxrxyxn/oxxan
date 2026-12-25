@@ -157,6 +157,18 @@ try {
 	// ignore
 }
 
+// Safe migrations for saved customer delivery details on user accounts
+try {
+	const userCols = db.prepare("PRAGMA table_info(users)").all();
+	for (const col of ['phone', 'address', 'apt', 'city', 'state', 'pin']) {
+		if (!userCols.some((c) => c.name === col)) {
+			db.exec(`ALTER TABLE users ADD COLUMN ${col} TEXT`);
+		}
+	}
+} catch (err) {
+	// ignore
+}
+
 const LEGACY_SEED_IMAGE_UIDS = [
 	'img_banner_1_desktop',
 	'img_banner_1_mobile',

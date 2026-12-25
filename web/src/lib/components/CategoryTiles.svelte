@@ -229,7 +229,7 @@
 	.tile {
 		flex: 0 0 calc(12.5% - (var(--spacing-md) * 7 / 8));
 		height: 20vh;
-		cursor: url('/assets/filled-shapes/cursor.svg') 0 0, pointer;
+		cursor: pointer;
 		text-decoration: none;
 		display: block;
 		border: 0;
