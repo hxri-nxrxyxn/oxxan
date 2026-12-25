@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import type { Category } from '$lib/types';
 	import { imageUrl } from '$lib/config';
+	import { isActiveCategory } from '$lib/data';
 	import { gsap } from 'gsap';
 
 	interface Props {
@@ -20,9 +21,7 @@
 
 	// Filter down to active categories configured in backend (has categoryIds assigned or non-default name)
 	let activeCategories = $derived(
-		categories.filter(
-			(c) => (c.categoryIds && c.categoryIds.length > 0) || (c.name && !c.name.startsWith('Tile '))
-		).slice(0, 18) // Hard limit 18
+		categories.filter(isActiveCategory).slice(0, 18) // Hard limit 18
 	);
 
 	// Determine visible categories depending on active total & expanded state
@@ -36,10 +35,10 @@
 		return activeCategories;
 	});
 
-	function handleTileClick(e: MouseEvent, categoryId: string) {
+	function handleTileClick(e: MouseEvent, category: Category) {
 		e.preventDefault();
-		if (selectedCategoryId !== categoryId) {
-			goto(`/category/${categoryId}`, { keepFocus: true, noScroll: true, replaceState: true, state: { preserveScroll: true } });
+		if (selectedCategoryId !== category.id) {
+			goto(`/category/${category.slug}`, { keepFocus: true, noScroll: true, replaceState: true, state: { preserveScroll: true } });
 		}
 	}
 
@@ -171,9 +170,9 @@
 	<div class="tiles-track" bind:this={trackRef}>
 		{#each visibleCategories as category (category.id)}
 			<a
-				href="/category/{category.id}"
+				href="/category/{category.slug}"
 				class={['tile', selectedCategoryId === category.id && 'tile--selected']}
-				onclick={(e) => handleTileClick(e, category.id)}
+				onclick={(e) => handleTileClick(e, category)}
 			>
 				<div class="tile-inner">
 					<div

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import Field from '$lib/components/Field.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import { getCategories } from '$lib/data';
+	import { getCategories, isActiveCategory } from '$lib/data';
 	import type { Category } from '$lib/types';
 	import { goto } from '$app/navigation';
 
@@ -10,7 +10,8 @@
 		sortBy?: string;
 		minPrice?: string;
 		maxPrice?: string;
-		categoryId?: string;
+		categorySlug?: string;
+		categories?: Category[];
 		onApply: (filters: {
 			searchQuery: string;
 			sortBy: string;
@@ -24,32 +25,36 @@
 		sortBy = 'featured',
 		minPrice = '',
 		maxPrice = '',
-		categoryId = '',
+		categorySlug = '',
+		categories: providedCategories,
 		onApply
 	}: Props = $props();
 
-	// svelte-ignore state_referenced_locally
-	let localSearchQuery = $state(searchQuery);
+	let localSearchQuery = $derived(searchQuery);
 	// svelte-ignore state_referenced_locally
 	let localSortBy = $state(sortBy);
 	// svelte-ignore state_referenced_locally
 	let localMinPrice = $state(minPrice);
 	// svelte-ignore state_referenced_locally
 	let localMaxPrice = $state(maxPrice);
-	let categories = $state<Category[]>([]);
+	let fetchedCategories = $state<Category[]>([]);
 	let showFilters = $state(false);
+
+	let allCategories = $derived(
+		providedCategories && providedCategories.length > 0 ? providedCategories : fetchedCategories
+	);
 
 	// Only show tiles that are actually assigned to categories (skip empty default slots)
 	let activeCategories = $derived(
-		categories.filter(
-			(c) => (c.categoryIds && c.categoryIds.length > 0) || (c.name && !c.name.startsWith('Tile '))
-		).slice(0, 18)
+		allCategories.filter(isActiveCategory).slice(0, 18)
 	);
 
 	$effect(() => {
-		getCategories().then(res => {
-			categories = res;
-		});
+		if (!providedCategories || providedCategories.length === 0) {
+			getCategories().then((res) => {
+				fetchedCategories = res;
+			});
+		}
 	});
 
 	function handleApply() {
@@ -62,8 +67,8 @@
 	}
 
 	function handleCategoryChange(e: Event) {
-		const newCategory = (e.target as HTMLSelectElement).value;
-		goto(`/category/${newCategory}`, { noScroll: true, keepFocus: true });
+		const newSlug = (e.target as HTMLSelectElement).value;
+		goto(`/category/${newSlug}`, { noScroll: true, keepFocus: true });
 	}
 </script>
 
@@ -77,11 +82,11 @@
 		<select
 			aria-label="Select category"
 			autocomplete="off"
-			value={categoryId}
+			value={categorySlug}
 			onchange={handleCategoryChange}
 		>
 			{#each activeCategories as category (category.id)}
-				<option value={category.id}>{category.name.toLowerCase()}</option>
+				<option value={category.slug}>{category.name.toLowerCase()}</option>
 			{/each}
 		</select>
 	</Field>

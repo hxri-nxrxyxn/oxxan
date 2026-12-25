@@ -23,7 +23,7 @@
 	<div class="footer__media">
         <div class="footer__media-icon">
 			<Icon src="/assets/filled-shapes/instagram.svg" label="instagram" />
-			<a href="https://www.instagram.com/oxxansports/" target="_blank" rel="noopener noreferrer">Instagram</a>
+			<a href="https://www.instagram.com/oxxan_sports/" target="_blank" rel="noopener noreferrer">Instagram</a>
 		</div>
 		<div class="footer__media-icon">
 			<Icon src="/assets/filled-shapes/youtube.svg" ratio={32 / 23} label="youtube" />
@@ -31,7 +31,7 @@
 		</div>
 		<div class="footer__media-icon">
 			<Icon src="/assets/filled-shapes/facebook.svg" label="facebook" />
-			<a href="https://www.facebook.com/oxxansports/" target="_blank" rel="noopener noreferrer">Facebook</a>
+			<a href="https://www.facebook.com/profile.php?id=61590803237068" target="_blank" rel="noopener noreferrer">Facebook</a>
 		</div>
 	</div>
 </footer>

@@ -4,11 +4,15 @@
 	import { imageUrl } from '$lib/config';
 	import type { BannerItem } from '$lib/types';
 
-	let dynamicBanners = $state<BannerItem[]>([]);
-	let isMobile = $state(false);
+	interface Props {
+		initialBanners?: BannerItem[];
+	}
+
+	let { initialBanners = [] }: Props = $props();
+	let fetchedBanners = $state<BannerItem[] | null>(null);
 	let currentIndex = $state(0);
 
-	let activeBanners = $derived(dynamicBanners);
+	let activeBanners = $derived(fetchedBanners ?? initialBanners);
 
 	function getBannerImage(banner: BannerItem, mobile: boolean): string {
 		const raw = mobile && banner.mobileImage ? banner.mobileImage : banner.desktopImage;
@@ -16,20 +20,13 @@
 	}
 
 	onMount(() => {
-		const mql = window.matchMedia('(max-width: 768px)');
-		isMobile = mql.matches;
-
-		const onMediaChange = (e: MediaQueryListEvent) => {
-			isMobile = e.matches;
-			currentIndex = 0;
-		};
-		mql.addEventListener('change', onMediaChange);
-
-		getBanners().then((items) => {
-			if (items && items.length > 0) {
-				dynamicBanners = items;
-			}
-		});
+		if (activeBanners.length === 0) {
+			getBanners().then((items) => {
+				if (items && items.length > 0) {
+					fetchedBanners = items;
+				}
+			});
+		}
 
 		const interval = setInterval(() => {
 			if (activeBanners.length > 1) {
@@ -38,7 +35,6 @@
 		}, 5000);
 
 		return () => {
-			mql.removeEventListener('change', onMediaChange);
 			clearInterval(interval);
 		};
 	});
@@ -53,21 +49,43 @@
 
 <div class="banner-slider">
 	{#each activeBanners as banner, index (banner.id)}
-		{@const bgUrl = getBannerImage(banner, isMobile)}
+		{@const desktopUrl = getBannerImage(banner, false)}
+		{@const mobileUrl = banner.mobileImage ? imageUrl(banner.mobileImage) : ''}
+		{@const altText = banner.title || `Oxxan Sports performance footwear banner ${index + 1}`}
 		{#if banner.linkUrl}
 			<a
 				href={banner.linkUrl}
 				class={['slide', index === currentIndex && 'active']}
-				style:background-image="url('{bgUrl}')"
-				aria-label={banner.title || `Banner ${index + 1}`}
-			></a>
+				aria-label={altText}
+			>
+				<picture>
+					{#if mobileUrl}
+						<source media="(max-width: 768px)" srcset={mobileUrl} />
+					{/if}
+					<img
+						src={desktopUrl}
+						alt={altText}
+						loading={index === 0 ? 'eager' : 'lazy'}
+						fetchpriority={index === 0 ? 'high' : 'auto'}
+						decoding={index === 0 ? 'sync' : 'async'}
+					/>
+				</picture>
+			</a>
 		{:else}
-			<div
-				class={['slide', index === currentIndex && 'active']}
-				style:background-image="url('{bgUrl}')"
-				role="img"
-				aria-label={banner.title || `Banner ${index + 1}`}
-			></div>
+			<div class={['slide', index === currentIndex && 'active']}>
+				<picture>
+					{#if mobileUrl}
+						<source media="(max-width: 768px)" srcset={mobileUrl} />
+					{/if}
+					<img
+						src={desktopUrl}
+						alt={altText}
+						loading={index === 0 ? 'eager' : 'lazy'}
+						fetchpriority={index === 0 ? 'high' : 'auto'}
+						decoding={index === 0 ? 'sync' : 'async'}
+					/>
+				</picture>
+			</div>
 		{/if}
 	{/each}
 </div>
@@ -78,6 +96,7 @@
 		height: 70vh;
 		width: 100%;
 		overflow: hidden;
+		background-color: var(--color-input);
 	}
 
 	@media (max-width: 768px) {
@@ -90,14 +109,20 @@
 		position: absolute;
 		inset: 0;
 		display: block;
-		background-size: cover;
-		background-position: center;
-		background-repeat: no-repeat;
 		opacity: 0;
 		transform: scale(1.02);
 		transition: opacity 0.8s ease-in-out, transform 0.8s ease-in-out;
 		pointer-events: none;
 		text-decoration: none;
+	}
+
+	.slide picture,
+	.slide img {
+		width: 100%;
+		height: 100%;
+		display: block;
+		object-fit: cover;
+		object-position: center;
 	}
 
 	.slide.active {

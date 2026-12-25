@@ -1,14 +1,28 @@
 <script lang="ts">
+	import type { PageData } from './$types';
 	import ShopCatalog from '$lib/components/ShopCatalog.svelte';
+	import { absoluteUrl, SITE_URL } from '$lib/config';
+
+	interface Props {
+		data: PageData;
+	}
+
+	let { data }: Props = $props();
+
+	let ogImage = $derived(
+		data.banners.length > 0
+			? absoluteUrl(data.banners[0].desktopImage)
+			: `${SITE_URL}/og-default.png`
+	);
 
 	const websiteJsonLd = JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'WebSite',
 		name: 'Oxxan Sports',
-		url: 'https://oxxansports.com',
+		url: `${SITE_URL}/`,
 		potentialAction: {
 			'@type': 'SearchAction',
-			target: 'https://oxxansports.com/?q={search_term_string}',
+			target: `${SITE_URL}/?q={search_term_string}`,
 			'query-input': 'required name=search_term_string'
 		}
 	});
@@ -18,44 +32,36 @@
 	<title>Oxxan Sports - Performance Footwear for Running, Training & Everyday</title>
 	<meta
 		name="description"
-		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear built for comfort and speed."
+		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear in UK sizes 1-12 with pan-India delivery."
 	/>
-	<link rel="canonical" href="https://oxxansports.com" />
-	
+	<link rel="canonical" href="{SITE_URL}/" />
+
 	<!-- Open Graph / Facebook -->
 	<meta property="og:type" content="website" />
-	<meta property="og:url" content="https://oxxansports.com/" />
+	<meta property="og:url" content="{SITE_URL}/" />
 	<meta property="og:title" content="Oxxan Sports - Performance Footwear for Running, Training & Everyday" />
 	<meta
 		property="og:description"
-		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear."
+		content="Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear built for comfort and speed."
 	/>
+	<meta property="og:image" content={ogImage} />
 
 	<!-- Twitter -->
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:url" content="https://oxxansports.com/" />
+	<meta name="twitter:url" content="{SITE_URL}/" />
 	<meta name="twitter:title" content="Oxxan Sports - Performance Footwear" />
 	<meta
 		name="twitter:description"
-		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear."
+		content="Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear built for comfort and speed."
 	/>
+	<meta name="twitter:image" content={ogImage} />
 
 	{@html `<script type="application/ld+json">${websiteJsonLd}</script>`}
 </svelte:head>
 
-
-<h1 class="sr-only">Oxxan Sports - Performance Running, Training & Everyday Footwear</h1>
-<style>
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		padding: 0;
-		margin: -1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-		border-width: 0;
-	}
-</style>
-<ShopCatalog categoryId="1" />
+<ShopCatalog
+	categoryId={data.defaultCategoryId}
+	initialBanners={data.banners}
+	initialCategories={data.categories}
+	initialProducts={data.products}
+/>

@@ -5,53 +5,116 @@
 	import CategoryTiles from '$lib/components/CategoryTiles.svelte';
 	import Filters from '$lib/components/Filters.svelte';
 	import ProductGrid from '$lib/components/ProductGrid.svelte';
-	import { filterProducts, getCategories, getProducts } from '$lib/data';
-	import type { Category, Product } from '$lib/types';
+	import { filterProducts, getCategories, getProducts, isActiveCategory } from '$lib/data';
+	import type { BannerItem, Category, Product } from '$lib/types';
 
 	interface Props {
 		categoryId: string;
+		initialBanners?: BannerItem[];
+		initialCategories?: Category[];
+		initialProducts?: Product[];
 	}
 
-	let { categoryId }: Props = $props();
+	let {
+		categoryId,
+		initialBanners = [],
+		initialCategories = [],
+		initialProducts = []
+	}: Props = $props();
 
-	let currentCategoryId = $derived(
+	let currentRouteParam = $derived(
 		page.url.pathname.startsWith('/category/')
-			? page.url.pathname.replace('/category/', '')
+			? decodeURIComponent(page.url.pathname.replace('/category/', '').replace(/\/+$/, ''))
 			: categoryId
 	);
 
-	let searchQuery = $state('');
+	let urlQuery = $derived(page.url.searchParams.get('q') ?? '');
+	let manualSearchQuery = $state<string | null>(null);
+	let searchQuery = $derived(manualSearchQuery ?? urlQuery);
 	let sortBy = $state('featured');
 	let minPrice = $state('');
 	let maxPrice = $state('');
 
-	let categories = $state<Category[]>([]);
-	let rawProducts = $state<Product[]>([]);
+	let liveCategories = $state<Category[] | null>(null);
+	let categories = $derived(liveCategories ?? initialCategories);
+
+	let liveProducts = $state<Product[] | null>(null);
+	let liveProductsKey = $state<string>('');
 
 	// Bumped when the tab regains focus so open tabs pick up admin edits
 	let refreshKey = $state(0);
 
-	// Default to the first tile when nothing specific matches (e.g. the home page)
-	let activeCategoryId = $derived(
-		categories.some((c) => c.id === currentCategoryId)
-			? currentCategoryId
-			: (categories[0]?.id ?? '')
+	// Match by readable slug or numeric tile ID; default to the first active tile
+	let currentCategory = $derived.by(() => {
+		const matched = categories.find(
+			(c) => c.slug === currentRouteParam || c.id === currentRouteParam
+		);
+		if (matched) return matched;
+		const firstActive = categories.find(isActiveCategory);
+		return firstActive ?? categories[0] ?? { id: '', slug: '', name: 'Footwear', image: '' };
+	});
+
+	let initialTileId = $derived.by(() => {
+		const matched = initialCategories.find(
+			(c) => c.slug === categoryId || c.id === categoryId
+		);
+		if (matched) return matched.id;
+		const firstActive = initialCategories.find(isActiveCategory);
+		return firstActive?.id ?? initialCategories[0]?.id ?? '';
+	});
+
+	let activeCategoryId = $derived(currentCategory.id);
+	let desiredKey = $derived(
+		searchQuery.trim() !== '' && !page.url.pathname.startsWith('/category/')
+			? `q:${searchQuery.trim()}`
+			: `tile:${activeCategoryId}`
 	);
 
-	// Fetch categories globally for the catalog tiles
+	let rawProducts = $derived(
+		liveProducts !== null && liveProductsKey === desiredKey
+			? liveProducts
+			: activeCategoryId === initialTileId && !searchQuery.trim()
+				? initialProducts
+				: (liveProducts ?? initialProducts)
+	);
+
+	// Refresh categories when tab regains focus or if none were SSR-provided
 	$effect(() => {
-		void refreshKey;
-		getCategories().then(res => {
-			categories = res;
+		const tick = refreshKey;
+		if (tick === 0 && initialCategories.length > 0) return;
+		getCategories().then((res) => {
+			if (res.length > 0) {
+				liveCategories = res;
+			}
 		});
 	});
 
-	// Reactively fetch products when category changes
+	// Fetch products when tile changes, search query is set on home, or tab regains focus
 	$effect(() => {
-		void refreshKey;
-		getProducts({ tileId: activeCategoryId }).then(res => {
-			rawProducts = res;
+		const tick = refreshKey;
+		const key = desiredKey;
+		const tileId = activeCategoryId;
+		const q = searchQuery.trim();
+		const isHomeSearch = q !== '' && !page.url.pathname.startsWith('/category/');
+
+		if (tick === 0 && !isHomeSearch && tileId === initialTileId && initialProducts.length > 0) {
+			return;
+		}
+		if (!isHomeSearch && !tileId) return;
+
+		const queryOpts = isHomeSearch ? { q } : { tileId };
+		getProducts(queryOpts).then((res) => {
+			if (key === desiredKey) {
+				liveProducts = res;
+				liveProductsKey = key;
+			}
 		});
+	});
+
+	// Reset manual search override when URL query parameter changes
+	$effect(() => {
+		void urlQuery;
+		manualSearchQuery = null;
 	});
 
 	// Re-fetch when the tab becomes visible again, so the storefront always
@@ -64,10 +127,6 @@
 		return () => document.removeEventListener('visibilitychange', handleVisibility);
 	});
 
-	let currentCategory = $derived(
-		categories.find((c) => c.id === activeCategoryId) || { id: '', name: 'Loading...', image: '' }
-	);
-
 	let filteredProducts = $derived(
 		filterProducts(rawProducts, { searchQuery, sortBy, minPrice, maxPrice })
 	);
@@ -78,7 +137,7 @@
 		minPrice: string;
 		maxPrice: string;
 	}) {
-		searchQuery = filters.searchQuery;
+		manualSearchQuery = filters.searchQuery;
 		sortBy = filters.sortBy;
 		minPrice = filters.minPrice;
 		maxPrice = filters.maxPrice;
@@ -86,12 +145,12 @@
 </script>
 
 <header class="catalog-header">
-		<Banner />
-		<CategoryTiles
-			{categories}
-			selectedCategoryId={currentCategory.id}
-		/>
-	</header>
+	<Banner {initialBanners} />
+	<CategoryTiles
+		{categories}
+		selectedCategoryId={currentCategory.id}
+	/>
+</header>
 
 <main>
 	<section class="shopping">
@@ -105,7 +164,8 @@
 					{sortBy}
 					{minPrice}
 					{maxPrice}
-					categoryId={currentCategory.id}
+					categorySlug={currentCategory.slug}
+					{categories}
 					onApply={handleApplyFilters}
 				/>
 			</div>

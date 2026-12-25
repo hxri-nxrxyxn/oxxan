@@ -1,0 +1,26 @@
+{
+	"name": "Oxxan Sports",
+	"short_name": "Oxxan",
+	"description": "Performance footwear and athletic shoes including running, training, sneakers, casual, formal, sandals, boots, and kids collections.",
+	"start_url": "/",
+	"display": "standalone",
+	"background_color": "#f6f6fa",
+	"theme_color": "#3223ee",
+	"icons": [
+		{
+			"src": "/icon-192.png",
+			"sizes": "192x192",
+			"type": "image/png"
+		},
+		{
+			"src": "/icon-512.png",
+			"sizes": "512x512",
+			"type": "image/png"
+		},
+		{
+			"src": "/assets/filled-shapes/logo.svg",
+			"sizes": "any",
+			"type": "image/svg+xml"
+		}
+	]
+}

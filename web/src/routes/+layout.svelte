@@ -14,16 +14,41 @@
 
 	let { children } = $props();
 
-	let preloaderDone = $state(false);
+	const NOINDEX_PREFIXES = ['/cart', '/orders', '/success', '/signin', '/signup'];
+	let isNoindex = $derived(
+		NOINDEX_PREFIXES.some(
+			(prefix) => page.url.pathname === prefix || page.url.pathname.startsWith(`${prefix}/`)
+		)
+	);
+	let robotsContent = $derived(
+		isNoindex
+			? 'noindex, nofollow'
+			: 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1'
+	);
 
 	const jsonLd = JSON.stringify({
 		'@context': 'https://schema.org',
 		'@type': 'Organization',
 		name: 'Oxxan Sports',
 		url: 'https://oxxansports.com',
-		logo: 'https://oxxansports.com/assets/filled-shapes/logo.svg',
+		logo: 'https://oxxansports.com/icon-512.png',
 		description:
-			'Performance footwear and athletic shoes including running, training, sneakers, casual, formal, sandals, boots, and kids collections.'
+			'Performance footwear and athletic shoes including running, training, sneakers, casual, formal, sandals, boots, and kids collections.',
+		sameAs: [
+			'https://www.instagram.com/oxxan_sports/',
+			'https://www.facebook.com/profile.php?id=61590803237068',
+			'https://www.youtube.com/@oxxansports'
+		],
+		contactPoint: [
+			{
+				'@type': 'ContactPoint',
+				telephone: '+91-8943725330',
+				contactType: 'customer service',
+				email: 'support@oxxansports.com',
+				areaServed: 'IN',
+				availableLanguage: ['English']
+			}
+		]
 	});
 
 	let lenis: Lenis;
@@ -41,14 +66,15 @@
 
 		lenis.on('scroll', ScrollTrigger.update);
 
-		gsap.ticker.add((time) => {
+		const onTick = (time: number) => {
 			lenis.raf(time * 1000);
-		});
+		};
 
+		gsap.ticker.add(onTick);
 		gsap.ticker.lagSmoothing(0);
 
 		return () => {
-			gsap.ticker.remove((time) => lenis.raf(time * 1000));
+			gsap.ticker.remove(onTick);
 			lenis.destroy();
 		};
 	});
@@ -63,7 +89,7 @@
 				window.scrollTo(0, 0);
 			}
 		}
-		
+
 		// Refresh ScrollTrigger calculations after page navigation/layout shifts
 		setTimeout(() => {
 			ScrollTrigger.refresh();
@@ -72,9 +98,10 @@
 </script>
 
 <svelte:head>
-	<link rel="icon" href="/assets/filled-shapes/logo.svg" />
-	<meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+	<link rel="icon" href="/assets/filled-shapes/logo.svg" type="image/svg+xml" />
+	<meta name="robots" content={robotsContent} />
 	<meta property="og:site_name" content="Oxxan Sports" />
+	<meta property="og:locale" content="en_IN" />
 	<meta property="og:type" content="website" />
 	<meta name="twitter:card" content="summary_large_image" />
 
@@ -83,24 +110,12 @@
 
 <Nav />
 
-<div class="page" class:page--hidden={!preloaderDone}>
+<div class="page">
 	{@render children()}
 </div>
 
-<Preloader onDone={() => (preloaderDone = true)} />
+<Preloader />
 
 <Toast />
 
 <Footer />
-
-<style>
-	.page {
-		transition: opacity 0.6s ease;
-	}
-
-	.page--hidden {
-		opacity: 0;
-		visibility: hidden;
-		pointer-events: none;
-	}
-</style>

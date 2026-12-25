@@ -1,100 +1,89 @@
-import { getCategories, getProducts } from '$lib/data';
+import { getCategories, getProducts, isActiveCategory } from '$lib/data';
+import { absoluteUrl, SITE_URL } from '$lib/config';
 
 export const prerender = false;
 
+function escapeXml(value: string): string {
+	return value
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;')
+		.replace(/"/g, '&quot;')
+		.replace(/'/g, '&apos;');
+}
+
 export async function GET({ fetch }) {
-	const siteUrl = 'https://oxxansports.com';
-	
-	const categories = await getCategories(fetch);
-	const categoryUrls = categories
+	const today = new Date().toISOString().split('T')[0];
+
+	const [categories, products] = await Promise.all([
+		getCategories(fetch),
+		getProducts({}, fetch)
+	]);
+
+	const activeCategories = categories.filter(isActiveCategory);
+	const categoryUrls = activeCategories
 		.map(
 			(cat) => `
 	<url>
-		<loc>${siteUrl}/category/${cat.id}</loc>
+		<loc>${escapeXml(`${SITE_URL}/category/${cat.slug}`)}</loc>
+		<lastmod>${today}</lastmod>
 		<changefreq>daily</changefreq>
 		<priority>0.8</priority>
 	</url>`
 		)
 		.join('');
 
-	const products = await getProducts({}, fetch);
 	const productUrls = products
-		.map(
-			(product) => `
+		.map((product) => {
+			const imgUrl = absoluteUrl(product.highResImage || product.image);
+			const imageTag = imgUrl
+				? `
+		<image:image>
+			<image:loc>${escapeXml(imgUrl)}</image:loc>
+			<image:title>${escapeXml(`${product.title}${product.subtitle ? ` - ${product.subtitle}` : ''}`)}</image:title>
+		</image:image>`
+				: '';
+
+			return `
 	<url>
-		<loc>${siteUrl}/product/${product.id}</loc>
+		<loc>${escapeXml(`${SITE_URL}/product/${product.id}`)}</loc>
+		<lastmod>${today}</lastmod>
 		<changefreq>weekly</changefreq>
-		<priority>0.7</priority>
+		<priority>0.7</priority>${imageTag}
+	</url>`;
+		})
+		.join('');
+
+	const staticRoutes = [
+		{ path: '/about', changefreq: 'monthly', priority: '0.5' },
+		{ path: '/faq', changefreq: 'monthly', priority: '0.6' },
+		{ path: '/blog', changefreq: 'weekly', priority: '0.6' },
+		{ path: '/contact', changefreq: 'monthly', priority: '0.5' },
+		{ path: '/support', changefreq: 'monthly', priority: '0.5' },
+		{ path: '/shipping', changefreq: 'monthly', priority: '0.4' },
+		{ path: '/return', changefreq: 'monthly', priority: '0.4' },
+		{ path: '/privacy', changefreq: 'yearly', priority: '0.3' },
+		{ path: '/terms', changefreq: 'yearly', priority: '0.3' },
+		{ path: '/newsletter', changefreq: 'monthly', priority: '0.4' }
+	];
+
+	const staticUrls = staticRoutes
+		.map(
+			(r) => `
+	<url>
+		<loc>${SITE_URL}${r.path}</loc>
+		<lastmod>${today}</lastmod>
+		<changefreq>${r.changefreq}</changefreq>
+		<priority>${r.priority}</priority>
 	</url>`
 		)
 		.join('');
 
-	const staticUrls = `
-	<url>
-		<loc>${siteUrl}/about</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/faq</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/privacy</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/shipping</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/terms</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/return</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/contact</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/blog</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/signin</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/signup</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/support</loc>
-		<changefreq>monthly</changefreq>
-		<priority>0.5</priority>
-	</url>
-	<url>
-		<loc>${siteUrl}/cart</loc>
-		<changefreq>daily</changefreq>
-		<priority>0.6</priority>
-	</url>`;
-
 	const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 	<url>
-		<loc>${siteUrl}</loc>
+		<loc>${SITE_URL}/</loc>
+		<lastmod>${today}</lastmod>
 		<changefreq>daily</changefreq>
 		<priority>1.0</priority>
 	</url>${staticUrls}${categoryUrls}${productUrls}
@@ -102,7 +91,7 @@ export async function GET({ fetch }) {
 
 	return new Response(sitemap.trim(), {
 		headers: {
-			'Content-Type': 'application/xml',
+			'Content-Type': 'application/xml; charset=utf-8',
 			'Cache-Control': 'max-age=0, s-maxage=3600'
 		}
 	});

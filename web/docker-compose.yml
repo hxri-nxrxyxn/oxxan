@@ -8,6 +8,8 @@ services:
       - "5173:5173"
     environment:
       - PORT=5173
+      # Used by hooks.server.ts during SSR; override with INTERNAL_BACKEND_URL if on a shared Docker network
+      - BACKEND_URL=https://oxxansports.com
     volumes:
       - uploads_data:/app/web/static/assets/uploads
     restart: always

@@ -3,6 +3,12 @@ export const prerender = true;
 export async function GET() {
 	const text = `User-agent: *
 Allow: /
+Disallow: /cart
+Disallow: /orders
+Disallow: /success
+Disallow: /signin
+Disallow: /signup
+Disallow: /api/
 
 Sitemap: https://oxxansports.com/sitemap.xml
 `;

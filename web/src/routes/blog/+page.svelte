@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>The Oxxan Sports Blog | Oxxan Sports</title>
+	<title>Blog | Oxxan Sports</title>
 	<link rel="canonical" href="https://oxxansports.com/blog" />
 	<meta name="description" content="Read our latest stories about running, training, footwear technology, and styling tips." />
 </svelte:head>

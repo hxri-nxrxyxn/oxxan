@@ -8,7 +8,7 @@
 	import { toast } from '$lib/toast.svelte';
 	import { cart } from '$lib/cart.svelte';
 	import { getProduct } from '$lib/data';
-	import { imageUrl } from '$lib/config';
+	import { absoluteUrl, imageUrl, SITE_URL } from '$lib/config';
 	
 	interface Props {
 		data: PageData;
@@ -18,6 +18,35 @@
 	let liveProduct = $state<PageData['product'] | null>(null);
 	let product = $derived(liveProduct ?? data.product);
 	let similarProducts = $derived(data.similarProducts);
+	let breadcrumbCategory = $derived(data.breadcrumbCategory);
+
+	function buildMetaDescription(p: PageData['product']): string {
+		const parts = [
+			`Buy ${p.title}${p.subtitle ? ` ${p.subtitle}` : ''}${p.color ? ` in ${p.color}` : ''}.`
+		];
+		if (p.details?.trim()) {
+			parts.push(p.details.trim().replace(/\s+/g, ' '));
+		} else {
+			parts.push('Performance footwear built for comfort, support, and everyday style.');
+		}
+		parts.push('Shop at Oxxan Sports with pan-India delivery.');
+		const combined = parts.join(' ');
+		return combined.length > 158 ? `${combined.slice(0, 155).replace(/\s+\S*$/, '')}...` : combined;
+	}
+
+	let productUrl = $derived(`${SITE_URL}/product/${product.id}`);
+	let metaDescription = $derived(buildMetaDescription(product));
+	let absoluteImages = $derived.by(() => {
+		const urls = [
+			...(product.gallery?.map((g) => g.url) ?? []),
+			product.highResImage,
+			product.image
+		]
+			.map((u) => absoluteUrl(u))
+			.filter(Boolean);
+		return [...new Set(urls)];
+	});
+	let ogImage = $derived(absoluteImages[0] ?? `${SITE_URL}/og-default.png`);
 
 	$effect(() => {
 		const id = data.product.id;
@@ -46,28 +75,98 @@
 	
 	let productJsonLd = $derived(
 		JSON.stringify({
-			'@context': 'https://schema.org/',
+			'@context': 'https://schema.org',
 			'@type': 'Product',
 			name: product.title,
-			image: [imageUrl(product.image)],
-			description: `Buy ${product.title} ${product.subtitle}. Performance footwear engineered for comfort, support, and everyday style. Shop the latest collection at Oxxan Sports.`,
+			sku: product.id,
+			...(product.color ? { color: product.color } : {}),
+			image: absoluteImages.length > 0 ? absoluteImages : [ogImage],
+			description: metaDescription,
 			brand: {
 				'@type': 'Brand',
 				name: 'Oxxan Sports'
 			},
 			offers: {
 				'@type': 'Offer',
-				url: `https://oxxansports.com/product/${product.id}`,
+				url: productUrl,
 				priceCurrency: 'INR',
 				price: product.salePrice,
 				availability: product.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-				itemCondition: 'https://schema.org/NewCondition'
-			},
-			aggregateRating: {
-				'@type': 'AggregateRating',
-				ratingValue: product.rating,
-				reviewCount: 50
+				itemCondition: 'https://schema.org/NewCondition',
+				shippingDetails: {
+					'@type': 'OfferShippingDetails',
+					shippingRate: {
+						'@type': 'MonetaryAmount',
+						value: '0',
+						currency: 'INR'
+					},
+					shippingDestination: {
+						'@type': 'DefinedRegion',
+						addressCountry: 'IN'
+					},
+					deliveryTime: {
+						'@type': 'ShippingDeliveryTime',
+						handlingTime: {
+							'@type': 'QuantitativeValue',
+							minValue: 1,
+							maxValue: 2,
+							unitCode: 'DAY'
+						},
+						transitTime: {
+							'@type': 'QuantitativeValue',
+							minValue: 5,
+							maxValue: 7,
+							unitCode: 'DAY'
+						}
+					}
+				},
+				hasMerchantReturnPolicy: {
+					'@type': 'MerchantReturnPolicy',
+					applicableCountry: 'IN',
+					returnPolicyCategory: 'https://schema.org/MerchantReturnFiniteReturnWindow',
+					merchantReturnDays: 7,
+					returnMethod: 'https://schema.org/ReturnByMail',
+					returnFees: 'https://schema.org/FreeReturn'
+				}
 			}
+		})
+	);
+
+	let breadcrumbJsonLd = $derived(
+		JSON.stringify({
+			'@context': 'https://schema.org',
+			'@type': 'BreadcrumbList',
+			itemListElement: [
+				{
+					'@type': 'ListItem',
+					position: 1,
+					name: 'Home',
+					item: `${SITE_URL}/`
+				},
+				...(breadcrumbCategory
+					? [
+							{
+								'@type': 'ListItem',
+								position: 2,
+								name: breadcrumbCategory.name,
+								item: `${SITE_URL}/category/${breadcrumbCategory.slug}`
+							},
+							{
+								'@type': 'ListItem',
+								position: 3,
+								name: product.title,
+								item: productUrl
+							}
+						]
+					: [
+							{
+								'@type': 'ListItem',
+								position: 2,
+								name: product.title,
+								item: productUrl
+							}
+						])
+			]
 		})
 	);
 
@@ -182,33 +281,29 @@
 </script>
 
 <svelte:head>
-	<title>{product.title} - {product.subtitle} | Oxxan Sports</title>
-	<meta name="description" content="Buy {product.title} {product.subtitle}. Performance footwear engineered for comfort, support, and everyday style. Shop the latest collection at Oxxan Sports." />
-	<link rel="canonical" href="https://oxxansports.com/product/{product.id}" />
+	<title>{product.title}{product.subtitle ? ` - ${product.subtitle}` : ''} | Oxxan Sports</title>
+	<meta name="description" content={metaDescription} />
+	<link rel="canonical" href={productUrl} />
 
 	<!-- Open Graph / Facebook -->
 	<meta property="og:type" content="product" />
-	<meta property="og:url" content="https://oxxansports.com/product/{product.id}" />
+	<meta property="og:url" content={productUrl} />
 	<meta property="og:title" content="{product.title} | Oxxan Sports" />
-	<meta
-		property="og:description"
-		content="Buy {product.title} {product.subtitle}. Performance footwear engineered for comfort, support, and everyday style."
-	/>
-	<meta property="og:image" content="{imageUrl(product.image)}" />
-	<meta property="product:price:amount" content="{product.salePrice.toString()}" />
+	<meta property="og:description" content={metaDescription} />
+	<meta property="og:image" content={ogImage} />
+	<meta property="product:price:amount" content={product.salePrice.toString()} />
 	<meta property="product:price:currency" content="INR" />
+	<meta property="product:availability" content={product.stock > 0 ? 'instock' : 'oos'} />
 
 	<!-- Twitter -->
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:url" content="https://oxxansports.com/product/{product.id}" />
+	<meta name="twitter:url" content={productUrl} />
 	<meta name="twitter:title" content="{product.title} | Oxxan Sports" />
-	<meta
-		name="twitter:description"
-		content="Buy {product.title} {product.subtitle}. Performance footwear engineered for comfort, support, and everyday style."
-	/>
-	<meta name="twitter:image" content="{imageUrl(product.image)}" />
+	<meta name="twitter:description" content={metaDescription} />
+	<meta name="twitter:image" content={ogImage} />
 
 	{@html `<script type="application/ld+json">${productJsonLd}</script>`}
+	{@html `<script type="application/ld+json">${breadcrumbJsonLd}</script>`}
 </svelte:head>
 
 <main class="product">

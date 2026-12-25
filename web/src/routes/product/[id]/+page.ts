@@ -1,16 +1,23 @@
 import { error } from '@sveltejs/kit';
-import { getProduct, getProducts } from '$lib/data';
+import { getCategories, getProduct, getProducts, isActiveCategory } from '$lib/data';
 import type { PageLoad } from './$types';
 
 export const prerender = false;
-export const ssr = false;
 
 export const load: PageLoad = async ({ params, fetch }) => {
-	const product = await getProduct(params.id, fetch);
+	const [product, categories] = await Promise.all([
+		getProduct(params.id, fetch),
+		getCategories(fetch)
+	]);
 
 	if (!product) {
 		error(404, 'Product not found');
 	}
+
+	const breadcrumbCategory =
+		categories
+			.filter(isActiveCategory)
+			.find((c) => c.categoryIds?.includes(product.categoryId)) ?? null;
 
 	const NEEDED = 5;
 	const similarProductsResponse = await getProducts({ categoryId: product.categoryId, limit: 6 }, fetch);
@@ -27,6 +34,7 @@ export const load: PageLoad = async ({ params, fetch }) => {
 
 	return {
 		product,
+		breadcrumbCategory,
 		similarProducts: similarProducts.slice(0, NEEDED)
 	};
 };

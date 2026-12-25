@@ -18,7 +18,7 @@
 		<p class="static-page__paragraph">Great shoes should support every step, from morning runs to long days on your feet. Every Oxxan Sports silhouette is engineered with responsive soles, breathable materials, and a secure fit for runners, athletes, and everyday wearers alike.</p>
 		
 		<h2 class="static-page__subtitle">Built for Every Stride</h2>
-		<p class="static-page__paragraph">From lightweight running shoes and gym-ready trainers to everyday sneakers, formal pairs, sandals, boots, and kids' footwear, our collections are made to move with your lifestyle. We obsess over fit, comfort, and traction so you can focus on your next stride.</p>
+		<p class="static-page__paragraph">From lightweight running shoes and gym-ready trainers to everyday sneakers, formal pairs, sandals, boots, and kids' footwear, our collections are available across UK sizes 1-12 with pan-India delivery. We obsess over fit, comfort, and traction so you can focus on your next stride.</p>
 		
 	</div>
 </main>

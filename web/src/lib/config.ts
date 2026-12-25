@@ -1,3 +1,5 @@
+export const SITE_URL = 'https://oxxansports.com';
+
 export const BACKEND_URL = import.meta.env.VITE_BACKEND_URL !== undefined
 	? import.meta.env.VITE_BACKEND_URL
 	: '';
@@ -26,4 +28,13 @@ export function imageUrl(url: string | null | undefined): string {
 	}
 
 	return `${BACKEND_URL}${cleanUrl}`;
+}
+
+export function absoluteUrl(url: string | null | undefined): string {
+	const resolved = imageUrl(url);
+	if (!resolved) return '';
+	if (resolved.startsWith('http://') || resolved.startsWith('https://')) {
+		return resolved;
+	}
+	return `${SITE_URL}${resolved.startsWith('/') ? '' : '/'}${resolved}`;
 }

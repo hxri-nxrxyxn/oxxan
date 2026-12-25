@@ -3,7 +3,7 @@
 </script>
 
 <svelte:head>
-	<title>Contact Oxxan Sports | Oxxan Sports</title>
+	<title>Contact Us | Oxxan Sports</title>
 	<link rel="canonical" href="https://oxxansports.com/contact" />
 	<meta name="description" content="Get in touch with the Oxxan Sports team for footwear inquiries and support." />
 </svelte:head>
@@ -22,7 +22,7 @@
 		<p class="static-page__paragraph"><strong class="static-page__strong">Website:</strong> oxxansports.com</p>
 
 		<h2 class="static-page__subtitle">Support Hours</h2>
-		<p class="static-page__paragraph">Our online support team is available Monday through Saturday, from 10:00 AM to 7:00 PM (IST). We aim to respond to all inquiries within 24 hours.</p>
+		<p class="static-page__paragraph">Our online support team is available Monday through Saturday, from 10:00 AM to 7:00 PM (IST). We aim to respond to all inquiries within 24 hours. Need order or sizing help? Visit our <a href="/support" class="static-page__link">Customer Support</a> page or check our <a href="/faq" class="static-page__link">FAQ</a>.</p>
 		
 	</div>
 </main>

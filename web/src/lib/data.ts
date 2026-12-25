@@ -14,11 +14,44 @@ export async function getBanners(fetchFn: typeof fetch = fetch): Promise<BannerI
 	}
 }
 
+export function slugify(text: string): string {
+	return (text || '')
+		.toLowerCase()
+		.trim()
+		.replace(/&/g, 'and')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+}
+
+export function isActiveCategory(c: { categoryIds?: string[]; name?: string }): boolean {
+	return Boolean(
+		(c.categoryIds && c.categoryIds.length > 0) || (c.name && !c.name.startsWith('Tile '))
+	);
+}
+
+function attachCategorySlugs(raw: Omit<Category, 'slug'>[]): Category[] {
+	const used = new Set<string>();
+	return raw.map((c) => {
+		const base = slugify(c.name) || String(c.id);
+		let slug = base;
+		if (used.has(slug)) {
+			slug = `${base}-${c.id}`;
+		}
+		used.add(slug);
+		return {
+			...c,
+			id: String(c.id),
+			slug
+		};
+	});
+}
+
 export async function getCategories(fetchFn: typeof fetch = fetch): Promise<Category[]> {
 	try {
 		const res = await fetchFn(`${API_BASE}/tiles`, { cache: 'no-store' }); // Fetch tiles instead of categories for UI slots
 		if (!res.ok) throw new Error('Failed to fetch tiles');
-		return await res.json();
+		const raw = await res.json();
+		return attachCategorySlugs(Array.isArray(raw) ? raw : []);
 	} catch (error) {
 		console.error('Error fetching tiles:', error);
 		return [];

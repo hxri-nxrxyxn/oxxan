@@ -14,7 +14,8 @@
 </script>
 
 <svelte:head>
-	<title>Oxxan Sports Newsletter | Oxxan Sports</title>
+	<title>Newsletter | Oxxan Sports</title>
+	<link rel="canonical" href="https://oxxansports.com/newsletter" />
 	<meta name="description" content="Subscribe to the Oxxan Sports newsletter for new footwear drops and exclusive offers." />
 </svelte:head>
 

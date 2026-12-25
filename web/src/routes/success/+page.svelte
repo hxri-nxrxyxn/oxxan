@@ -11,6 +11,7 @@
 
 <svelte:head>
 	<title>Order Successful | Oxxan Sports</title>
+	<link rel="canonical" href="https://oxxansports.com/success" />
 </svelte:head>
 
 <main class="success">
