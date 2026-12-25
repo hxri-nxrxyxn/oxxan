@@ -9,6 +9,7 @@ import path from 'path';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import Razorpay from 'razorpay';
+import { sendOrderEmail } from './emails.js';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { authenticateAdmin, authenticateUser, JWT_SECRET } from './middleware/auth.js';
@@ -573,6 +574,26 @@ function validateAndPriceItems(items) {
 	return { pricedItems, totalRupees: Number(totalRupees.toFixed(2)), amountPaise };
 }
 
+// Fire-and-forget order lifecycle email (never blocks or fails checkout/admin mutations)
+function notifyOrderStatus(orderId, status) {
+	try {
+		const order = db.prepare(`
+			SELECT id, customerName, email, phone, address, city, state, pin, total, status, razorpayPaymentId, createdAt
+			FROM orders WHERE id = ?
+		`).get(orderId);
+		if (!order) return;
+		const items = db.prepare(`
+			SELECT productId, productName, quantity, price, size
+			FROM order_items WHERE orderId = ?
+		`).all(orderId);
+		sendOrderEmail({ order, items, status }).catch((err) => {
+			console.error(`Order email error (#${orderId}, ${status}):`, err?.message || err);
+		});
+	} catch (err) {
+		console.error(`Failed to load order #${orderId} for email:`, err?.message || err);
+	}
+}
+
 // Idempotent order fulfillment used by BOTH /api/verify-payment and /api/razorpay-webhook
 function fulfillPaidOrder({ razorpayOrderId, razorpayPaymentId }) {
 	const existing = db.prepare('SELECT id FROM orders WHERE razorpayOrderId = ?').get(razorpayOrderId);
@@ -639,7 +660,11 @@ function fulfillPaidOrder({ razorpayOrderId, razorpayPaymentId }) {
 		return { id: orderId, alreadyFulfilled: false };
 	});
 
-	return tx();
+	const fulfilled = tx();
+	if (fulfilled && !fulfilled.alreadyFulfilled) {
+		notifyOrderStatus(fulfilled.id, 'new');
+	}
+	return fulfilled;
 }
 
 app.post('/api/create-order', async (req, res) => {
@@ -851,6 +876,7 @@ app.post('/api/orders/:id/cancel', authenticateUser, (req, res) => {
 		});
 		transaction();
 
+		notifyOrderStatus(id, 'cancelled');
 		res.json({ message: 'Order cancelled successfully' });
 	} catch (err) {
 		res.status(500).json({ error: err.message });
@@ -1001,9 +1027,11 @@ app.put('/api/admin/orders/:id/status', (req, res) => {
 	try {
 		const { status } = req.body;
 		
+		let previousStatus = null;
 		const transaction = db.transaction(() => {
 			const order = db.prepare('SELECT status FROM orders WHERE id = ?').get(req.params.id);
 			if (!order) throw new Error('Order not found');
+			previousStatus = order.status;
 
 			const items = db.prepare('SELECT productId, quantity, size FROM order_items WHERE orderId = ?').all(req.params.id);
 
@@ -1029,6 +1057,9 @@ app.put('/api/admin/orders/:id/status', (req, res) => {
 		});
 		
 		transaction();
+		if (status && status !== previousStatus) {
+			notifyOrderStatus(req.params.id, status);
+		}
 		res.json({ message: 'Order status updated' });
 	} catch (err) {
 		res.status(500).json({ error: err.message });

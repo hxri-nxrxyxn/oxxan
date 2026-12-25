@@ -58,7 +58,7 @@
 
 <svelte:head>
 	<title>Oxxan Sports · Admin</title>
-	<link rel="icon" href="/logo.png" type="image/png" />
+	<link rel="icon" href="/logo.svg" type="image/svg+xml" />
 </svelte:head>
 
 {@render children()}

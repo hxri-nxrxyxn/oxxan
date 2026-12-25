@@ -88,7 +88,7 @@
 			<Sheet.Content side="left" class="w-[300px] bg-background">
 				<Sheet.Header class="flex-row items-center gap-2 border-b px-4 pb-3">
 					{#if logoLoaded}
-						<img src="/logo.png" alt="Oxxan Sports logo" class="size-9 rounded-lg object-contain" onerror={() => (logoLoaded = false)} />
+						<img src="/logo.svg" alt="Oxxan Sports logo" class="size-9 rounded-lg object-contain" onerror={() => (logoLoaded = false)} />
 					{:else}
 						<div class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
 							<GemIcon class="size-4" />
@@ -123,7 +123,7 @@
 
 		<a href="/" class="flex items-center gap-2 font-semibold">
 			{#if logoLoaded}
-				<img src="/logo.png" alt="Oxxan Sports logo" class="size-9 rounded-lg object-contain" onerror={() => (logoLoaded = false)} />
+				<img src="/logo.svg" alt="Oxxan Sports logo" class="size-9 rounded-lg object-contain" onerror={() => (logoLoaded = false)} />
 			{:else}
 				<span class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
 					<GemIcon class="size-4" />
