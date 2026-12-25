@@ -31,6 +31,8 @@
 	let cartTotal = $derived(cart.total);
 
 	let showCheckout = $state(false);
+	let checkoutRef = $state<ReturnType<typeof Checkout>>();
+	let isProcessing = $state(false);
 </script>
 
 <svelte:head>
@@ -68,7 +70,7 @@
 		
 		<div class="cart__right">
 			{#if showCheckout}
-				<Checkout />
+				<Checkout bind:this={checkoutRef} bind:isSubmitting={isProcessing} />
 			{:else}
 				<CartProducts 
 					{cartItems} 
@@ -96,11 +98,11 @@
 					Shop More
 				</a>
 			{:else}
-				<button class="btn--primary btn" onclick={() => showCheckout = true} disabled={cartItems.length === 0}>
+				<button class="btn--primary btn" onclick={() => checkoutRef?.submit()} disabled={cartItems.length === 0 || isProcessing}>
 					<Icon src="/assets/stroke-3px-24px/credit-card.svg" size="24px" label="card" />
-					PURCHASE
+					{isProcessing ? 'PROCESSING...' : 'PURCHASE'}
 				</button>
-				<button class="btn--secondary btn" onclick={() => showCheckout = false}>
+				<button class="btn--secondary btn" onclick={() => showCheckout = false} disabled={isProcessing}>
 					Back to Cart	
 				</button>
 			{/if}

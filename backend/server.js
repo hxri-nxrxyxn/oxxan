@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import db from './db.js';
@@ -7,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
+import Razorpay from 'razorpay';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { authenticateAdmin, authenticateUser, JWT_SECRET } from './middleware/auth.js';
@@ -413,6 +415,108 @@ app.get('/api/products/:id', (req, res) => {
 		}
 	} catch (err) {
 		res.status(500).json({ error: err.message });
+	}
+});
+
+// --- Razorpay Payment Endpoints ---
+
+function getRazorpayClient() {
+	const keyId = process.env.RAZORPAY_KEY_ID;
+	const keySecret = process.env.RAZORPAY_KEY_SECRET;
+	if (!keyId || !keySecret) {
+		return null;
+	}
+	return new Razorpay({
+		key_id: keyId,
+		key_secret: keySecret
+	});
+}
+
+app.post('/api/create-order', async (req, res) => {
+	try {
+		const { amount, currency = 'INR', receipt } = req.body ?? {};
+		const amountPaise = Number(amount);
+
+		if (!Number.isInteger(amountPaise) || amountPaise < 100) {
+			return res.status(400).json({ error: 'Amount must be an integer of at least 100 paise' });
+		}
+
+		const razorpay = getRazorpayClient();
+		if (!razorpay) {
+			return res.status(500).json({ error: 'Razorpay credentials are not configured on the server' });
+		}
+
+		const order = await razorpay.orders.create({
+			amount: amountPaise,
+			currency: String(currency || 'INR').toUpperCase(),
+			receipt: receipt ? String(receipt).slice(0, 40) : `rcpt_${Date.now()}`
+		});
+
+		return res.json({
+			order_id: order.id,
+			amount: order.amount,
+			currency: order.currency,
+			key_id: process.env.RAZORPAY_KEY_ID
+		});
+	} catch (err) {
+		const statusCode = err?.statusCode;
+		const errorMessage = err?.error?.description || err?.message || 'Failed to create Razorpay order';
+		if (statusCode === 401) {
+			return res.status(401).json({ error: errorMessage });
+		}
+		return res.status(500).json({ error: errorMessage });
+	}
+});
+
+app.post('/api/verify-payment', (req, res) => {
+	try {
+		const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
+
+		if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+			return res.status(400).json({
+				verified: false,
+				error: 'Missing required payment verification fields'
+			});
+		}
+
+		const keySecret = process.env.RAZORPAY_KEY_SECRET;
+		if (!keySecret) {
+			return res.status(500).json({
+				verified: false,
+				error: 'Razorpay secret is not configured on the server'
+			});
+		}
+
+		const expectedSignature = crypto
+			.createHmac('sha256', keySecret)
+			.update(`${razorpay_order_id}|${razorpay_payment_id}`)
+			.digest('hex');
+
+		const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+		const receivedBuf = Buffer.from(String(razorpay_signature), 'utf8');
+
+		const isValid =
+			expectedBuf.length === receivedBuf.length &&
+			crypto.timingSafeEqual(expectedBuf, receivedBuf);
+
+		if (!isValid) {
+			return res.status(400).json({
+				verified: false,
+				error: 'Invalid payment signature'
+			});
+		}
+
+		return res.json({
+			verified: true,
+			message: 'Payment verified successfully',
+			order_id: razorpay_order_id,
+			payment_id: razorpay_payment_id
+		});
+	} catch (err) {
+		return res.status(500).json({
+			verified: false,
+			error: err?.message || 'Payment verification failed'
+		});
 	}
 });
 

@@ -5,6 +5,12 @@
 	import { toast } from '$lib/toast.svelte';
 	import { API_BASE } from '$lib/config';
 	
+	interface Props {
+		isSubmitting?: boolean;
+	}
+
+	let { isSubmitting = $bindable(false) }: Props = $props();
+
 	let customerName = $state('');
 	let address = $state('');
 	let apt = $state('');
@@ -13,7 +19,6 @@
 	let pin = $state('');
 	let phone = $state('');
 	let email = $state('');
-	let isSubmitting = $state(false);
 
 	const indianStates = [
 		'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
@@ -24,6 +29,10 @@
 		'Chandigarh', 'Dadra and Nagar Haveli and Daman and Diu', 'Delhi', 'Jammu and Kashmir',
 		'Ladakh', 'Lakshadweep', 'Puducherry'
 	];
+
+	export function submit() {
+		return handleProceed();
+	}
 
 	async function handleProceed() {
 		if (cart.items.length === 0) return;
@@ -49,39 +58,127 @@
 			return;
 		}
 
+		const amountPaise = Math.round(cart.total * 100);
+		if (amountPaise < 100) {
+			toast.show('Order amount must be at least ₹1.00.');
+			return;
+		}
+
+		if (typeof window === 'undefined' || !window.Razorpay) {
+			toast.show('Payment checkout failed to load. Please refresh and try again.');
+			return;
+		}
+
 		isSubmitting = true;
-		
+
+		const orderPayload = {
+			customerName,
+			email,
+			phone,
+			address: `${address} ${apt}`.trim(),
+			city,
+			state: userState,
+			pin: pin.trim(),
+			total: cart.total,
+			items: cart.items
+		};
+
 		try {
-			const res = await fetch(`${API_BASE}/orders`, {
+			const createOrderRes = await fetch(`${API_BASE}/create-order`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({
-					customerName,
-					email,
-					phone,
-					address: `${address} ${apt}`.trim(),
-					city,
-					state: userState,
-					pin: pin.trim(),
-					total: cart.total,
-					items: cart.items
+					amount: amountPaise,
+					currency: 'INR',
+					receipt: `oxxan_${Date.now()}`
 				})
 			});
-			
-			if (!res.ok) {
-				const errorData = await res.json();
-				throw new Error(errorData.error || 'Order failed to process');
+
+			const razorpayOrder = await createOrderRes.json();
+			if (!createOrderRes.ok) {
+				throw new Error(razorpayOrder.error || 'Failed to initiate payment.');
 			}
-			
-			cart.clear();
-			goto('/success');
+
+			if (!razorpayOrder.key_id) {
+				throw new Error('Payment gateway key is not configured on the server.');
+			}
+
+			const rzp = new window.Razorpay({
+				key: razorpayOrder.key_id,
+				amount: razorpayOrder.amount,
+				currency: razorpayOrder.currency,
+				order_id: razorpayOrder.order_id,
+				name: 'Oxxan Sports',
+				description: 'Footwear Order',
+				prefill: {
+					name: customerName,
+					email,
+					contact: phone
+				},
+				theme: {
+					color: '#3223ee'
+				},
+				modal: {
+					ondismiss: () => {
+						toast.show('Payment cancelled.');
+						isSubmitting = false;
+					}
+				},
+				handler: async (response) => {
+					try {
+						const verifyRes = await fetch(`${API_BASE}/verify-payment`, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify({
+								razorpay_order_id: response.razorpay_order_id,
+								razorpay_payment_id: response.razorpay_payment_id,
+								razorpay_signature: response.razorpay_signature
+							})
+						});
+
+						const verifyData = await verifyRes.json();
+						if (!verifyRes.ok || !verifyData.verified) {
+							throw new Error(verifyData.error || 'Payment verification failed.');
+						}
+
+						const res = await fetch(`${API_BASE}/orders`, {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify(orderPayload)
+						});
+
+						if (!res.ok) {
+							const errorData = await res.json();
+							throw new Error(errorData.error || 'Order failed to process');
+						}
+
+						cart.clear();
+						goto('/success');
+					} catch (error: unknown) {
+						if (error instanceof Error) {
+							toast.show(error.message || 'Payment verification failed. Please contact support.');
+						} else {
+							toast.show('Payment verification failed. Please contact support.');
+						}
+					} finally {
+						isSubmitting = false;
+					}
+				}
+			});
+
+			rzp.on('payment.failed', (response) => {
+				const reason = response.error?.description || 'Payment failed. Please try again.';
+				toast.show(reason);
+				isSubmitting = false;
+			});
+
+			rzp.open();
 		} catch (error: unknown) {
 			if (error instanceof Error) {
-				toast.show(error.message || 'Failed to process order. Please try again.');
+				toast.show(error.message || 'Failed to initiate payment. Please try again.');
 			} else {
-				toast.show('Failed to process order. Please try again.');
+				toast.show('Failed to initiate payment. Please try again.');
 			}
-		} finally {
 			isSubmitting = false;
 		}
 	}
