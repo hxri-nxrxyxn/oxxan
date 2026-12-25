@@ -129,18 +129,31 @@
 			: 0;
 	}
 
+	const DEFAULT_UK_SIZES = Array.from({ length: 12 }, (_, i) => String(i + 1));
+
+	function defaultSizes() {
+		return DEFAULT_UK_SIZES.map((size) => ({ size, stock: 0 }));
+	}
+
+	function applyUkPreset() {
+		const existing = new Map(pSizes.map((s) => [String(s.size).trim(), s]));
+		const merged = DEFAULT_UK_SIZES.map((size) => existing.get(size) ?? { size, stock: 0 });
+		const extras = pSizes.filter((s) => !DEFAULT_UK_SIZES.includes(String(s.size).trim()));
+		pSizes = [...merged, ...extras];
+	}
+
 	function reset() {
 		editingId = null;
 		pName = "";
 		pSubtitle = "";
 		pCategory = categoriesState.length > 0 ? categoriesState[0].id : "";
 		pColor = "";
-		pStock = 10;
+		pStock = 0;
 		pPrice = 0;
 		pMrp = 0;
 		pImageId = "";
 		pGallery = [];
-		pSizes = [];
+		pSizes = defaultSizes();
 	}
 
 	function openAdd() {
@@ -160,7 +173,7 @@
 		pImageId = p.imageId;
 		// Mock reconstructing gallery if present, else just cover
 		pGallery = p.images ? [...p.images] : (p.imageId ? [p.imageId] : []);
-		pSizes = p.sizes ? p.sizes.map((s) => ({ ...s })) : [];
+		pSizes = p.sizes && p.sizes.length > 0 ? p.sizes.map((s) => ({ ...s })) : defaultSizes();
 		open = true;
 	}
 
@@ -543,25 +556,35 @@
 			</div>
 
 			<div class="flex flex-col gap-2">
-				<div class="flex items-center justify-between">
-					<Label>Size & Stock</Label>
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onclick={() => (pSizes = [...pSizes, { size: "", stock: 0 }])}
-					>
-						<PlusIcon data-icon="inline-start" /> Add size
-					</Button>
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<Label>Size (UK) & Stock</Label>
+					<div class="flex items-center gap-2">
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={applyUkPreset}
+						>
+							Preset UK 1–12
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							onclick={() => (pSizes = [...pSizes, { size: "", stock: 0 }])}
+						>
+							<PlusIcon data-icon="inline-start" /> Add size
+						</Button>
+					</div>
 				</div>
 				{#if pSizes.length === 0}
-					<p class="text-xs text-muted-foreground">No sizes yet. Add sizes (e.g. 6, 7, 8) with stock to enable size selection on the storefront.</p>
+					<p class="text-xs text-muted-foreground">No sizes yet. Click "Preset UK 1–12" or "Add size" to configure size stock.</p>
 				{:else}
 					<div class="flex flex-col gap-2">
 						{#each pSizes as s, i}
 							<div class="flex items-center gap-2">
-								<Input bind:value={s.size} placeholder="Size" aria-label="Size" class="w-24" />
-								<Input type="number" min="0" bind:value={s.stock} placeholder="Stock" aria-label="Stock" />
+								<Input bind:value={s.size} placeholder="UK Size" aria-label="UK Size" class="w-24" />
+								<Input type="number" min="0" bind:value={s.stock} placeholder="Stock" aria-label="Stock" onfocus={(e) => e.currentTarget.select()} />
 								<Button
 									type="button"
 									variant="ghost"

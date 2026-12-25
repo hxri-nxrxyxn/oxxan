@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
+	import { cart } from '$lib/cart.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 </script>
 
@@ -26,7 +27,14 @@
 			<span>Support</span>
 		</a>
 		<a href="/cart" class={['nav__link', page.url.pathname === '/cart' && 'nav__link--active']}>
-			<Icon src="/assets/stroke-4px-32px/cart.svg" size="var(--spacing-lg)" label="cart" />
+			<span class="nav__icon-wrap">
+				<Icon src="/assets/stroke-4px-32px/cart.svg" size="var(--spacing-lg)" label="cart" />
+				{#if cart.count > 0}
+					<span class="nav__cart-badge" aria-label="{cart.count} items in cart">
+						{cart.count > 99 ? '99+' : cart.count}
+					</span>
+				{/if}
+			</span>
 			<span>My Cart</span>
 		</a>
 	</div>
@@ -84,6 +92,32 @@
 
 	.nav__link--active {
 		color: var(--color-primary);
+	}
+
+	.nav__icon-wrap {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+	}
+
+	.nav__cart-badge {
+		position: absolute;
+		top: -0.35rem;
+		right: -0.5rem;
+		min-width: 1.2rem;
+		height: 1.2rem;
+		padding: 0 0.25rem;
+		border-radius: 999px;
+		background-color: var(--color-primary);
+		color: var(--color-surface);
+		font-size: 0.7rem;
+		font-weight: 700;
+		line-height: 1;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		border: 2px solid var(--color-surface);
 	}
 
 	@media (max-width: 768px) {

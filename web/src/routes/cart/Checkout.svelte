@@ -241,10 +241,6 @@
 			</Field>
 		</div>
 	</div>
-
-	<button class="btn btn--primary" onclick={handleProceed} disabled={cart.items.length === 0 || isSubmitting}>
-		{isSubmitting ? 'PROCESSING...' : 'PROCEED TO PAYMENT'}
-	</button>
 </div>
 
 <style>
@@ -273,11 +269,6 @@
 
 	.checkout__row :global(.field) {
 		flex: 1;
-	}
-
-	.checkout :global(.btn) {
-		width: 100%;
-		margin-top: var(--spacing-sm);
 	}
 
 	@media (max-width: 768px) {
