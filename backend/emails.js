@@ -1,4 +1,29 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import { Resend } from 'resend';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+let logoWhiteBase64 = null;
+try {
+	logoWhiteBase64 = fs.readFileSync(path.join(__dirname, 'assets', 'logo-white.png')).toString('base64');
+} catch {
+	logoWhiteBase64 = null;
+}
+
+function getLogoAttachment() {
+	if (!logoWhiteBase64) return [];
+	return [
+		{
+			filename: 'logo.png',
+			content: logoWhiteBase64,
+			contentType: 'image/png',
+			contentId: 'oxxan-logo'
+		}
+	];
+}
 
 function getResendClient() {
 	const apiKey = process.env.RESEND_API_KEY;
@@ -106,23 +131,37 @@ function renderEmailHtml({ order, items, copy, isAdminAlert = false }) {
 	const invoiceRef = `INV-${escapeHtml(order.id)}`;
 	const invoiceDate = formatDate(order.createdAt);
 
-	const badge = isAdminAlert ? 'NEW PAID INVOICE' : copy.badge;
-	const heading = isAdminAlert ? `New Order Invoice ${invoiceRef}` : copy.heading;
+	const badge = isAdminAlert ? 'ORDER INVOICE' : copy.badge;
+	const heading = isAdminAlert ? `Order Invoice ${invoiceRef}` : copy.heading;
 	const body = isAdminAlert
 		? `A paid order has been placed by ${escapeHtml(order.customerName)} (${escapeHtml(order.email)}, ${escapeHtml(order.phone)}). Please review and approve this order in the admin console.`
 		: copy.body;
 
 	return `<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap" rel="stylesheet">
+	<style>
+		@import url('https://fonts.googleapis.com/css2?family=Oswald:wght@700&display=swap');
+	</style>
+</head>
 <body style="margin: 0; padding: 24px 12px; background-color: #f6f6fa; font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;">
 	<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #ececf5;">
 		<tr>
-			<td style="padding: 22px 28px; background-color: #3223ee; color: #ffffff;">
+			<td style="padding: 20px 28px; background-color: #3223ee; color: #ffffff;">
 				<table role="presentation" width="100%" cellspacing="0" cellpadding="0">
 					<tr>
-						<td style="font-size: 24px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;">OXXAN</td>
-						<td align="right" style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.9;">Invoice ${invoiceRef}</td>
+						<td valign="middle">
+							<table role="presentation" cellspacing="0" cellpadding="0">
+								<tr>
+									${logoWhiteBase64 ? `<td valign="middle" style="padding-right: 10px;"><img src="cid:oxxan-logo" alt="Oxxan" width="32" height="25" style="display: block; border: 0; outline: none;" /></td>` : ''}
+									<td valign="middle" style="font-family: 'Oswald', 'Arial Narrow', Impact, sans-serif; font-size: 28px; font-weight: 700; line-height: 1; letter-spacing: 0.02em; text-transform: uppercase; color: #ffffff;">OXXAN</td>
+								</tr>
+							</table>
+						</td>
+						<td align="right" valign="middle" style="font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: #ffffff; opacity: 0.9;">Invoice ${invoiceRef}</td>
 					</tr>
 				</table>
 			</td>
@@ -201,6 +240,8 @@ export async function sendOrderEmail({ order, items, status }) {
 
 	const results = {};
 
+	const attachments = getLogoAttachment();
+
 	// Customer email
 	if (order?.email) {
 		try {
@@ -208,7 +249,8 @@ export async function sendOrderEmail({ order, items, status }) {
 				from,
 				to: [order.email],
 				subject: copy.subject(order.id),
-				html: renderEmailHtml({ order, items, copy })
+				html: renderEmailHtml({ order, items, copy }),
+				...(attachments.length > 0 ? { attachments } : {})
 			});
 			if (res.error) {
 				console.error(`Resend customer email error (order #${order.id}, ${status}):`, res.error);
@@ -228,8 +270,9 @@ export async function sendOrderEmail({ order, items, status }) {
 			const res = await resend.emails.send({
 				from,
 				to: [adminEmail],
-				subject: `New Order Invoice #INV-${order.id} (${formatInr(order.total)}) — Oxxan Sports`,
-				html: renderEmailHtml({ order, items, copy, isAdminAlert: true })
+				subject: `Order Invoice #INV-${order.id} (${formatInr(order.total)}) — Oxxan Sports`,
+				html: renderEmailHtml({ order, items, copy, isAdminAlert: true }),
+				...(attachments.length > 0 ? { attachments } : {})
 			});
 			if (res.error) {
 				console.error(`Resend admin email error (order #${order.id}):`, res.error);
