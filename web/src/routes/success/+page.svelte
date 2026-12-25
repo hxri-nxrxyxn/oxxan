@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 </script>
 
 <svelte:head>
@@ -8,7 +9,7 @@
 <main class="success">
 	<div class="success__content">
 		<div class="success__icon-box">
-			<img src="/assets/stroke-3px-24px/circle-check.svg" alt="Success" width="48" height="48" />
+			<Icon src="/assets/stroke-3px-24px/circle-check.svg" size="48px" label="Success" />
 		</div>
 		
 		<h1 class="success__title">Order Confirmed</h1>
@@ -55,14 +56,11 @@
 		height: 80px;
 		border-radius: 50%;
 		background-color: var(--color-input);
+		color: var(--color-primary);
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		margin-bottom: var(--spacing-md);
-	}
-	
-	.success__icon-box img {
-		filter: var(--filter-primary);
 	}
 	
 	.success__title {

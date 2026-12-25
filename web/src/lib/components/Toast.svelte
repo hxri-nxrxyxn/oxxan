@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { fade, fly } from 'svelte/transition';
 	import { toast } from '$lib/toast.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 </script>
 
 {#if toast.visible}
@@ -8,7 +9,7 @@
 		class="toast"
 		transition:fly={{ y: 50, duration: 400 }}
 	>
-		<img src="/assets/stroke-3px-24px/circle-check.svg" alt="success" width="20" height="20" />
+		<Icon src="/assets/stroke-3px-24px/circle-check.svg" size="20px" label="success" />
 		<p>{toast.message}</p>
 	</div>
 {/if}
@@ -26,10 +27,6 @@
 		align-items: center;
 		gap: var(--spacing-md);
 		z-index: 9999;
-	}
-	
-	.toast img {
-		filter: invert(1);
 	}
 	
 	.toast p {

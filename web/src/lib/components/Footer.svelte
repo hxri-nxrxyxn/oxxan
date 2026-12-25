@@ -1,5 +1,5 @@
-<script>
-
+<script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 </script>
 
 <footer>
@@ -22,15 +22,15 @@
 	</div>
 	<div class="footer__media">
         <div class="footer__media-icon">
-			<img src="/assets/filled-shapes/instagram.svg" alt="instagram" />
+			<Icon src="/assets/filled-shapes/instagram.svg" label="instagram" />
 			<a href="https://www.instagram.com/oxxansports/" target="_blank" rel="noopener noreferrer">Instagram</a>
 		</div>
 		<div class="footer__media-icon">
-			<img src="/assets/filled-shapes/youtube.svg" alt="youtube" />
+			<Icon src="/assets/filled-shapes/youtube.svg" ratio={32 / 23} label="youtube" />
 			<a href="https://www.youtube.com/@oxxansports" target="_blank" rel="noopener noreferrer">YouTube</a>
 		</div>
 		<div class="footer__media-icon">
-			<img src="/assets/filled-shapes/facebook.svg" alt="facebook" />
+			<Icon src="/assets/filled-shapes/facebook.svg" label="facebook" />
 			<a href="https://www.facebook.com/oxxansports/" target="_blank" rel="noopener noreferrer">Facebook</a>
 		</div>
 	</div>
@@ -69,10 +69,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--spacing-sm);
-	}
-	.footer__media-icon img {
-		height: var(--height-icon);
-		filter: var(--filter-secondary);
+		color: var(--color-secondary);
 	}
 
 	@media (max-width: 768px) {

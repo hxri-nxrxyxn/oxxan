@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import ProductGrid from '$lib/components/ProductGrid.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { gsap } from 'gsap';
 	import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 	import { toast } from '$lib/toast.svelte';
@@ -205,7 +206,7 @@
 			
 			<div class="listing__info">
 				<div class="listing__info-count">
-					<img src="/assets/stroke-2px-24px/star.svg" alt="" aria-hidden="true" width="18" height="18" />
+					<Icon src="/assets/stroke-2px-24px/star.svg" />
 					{#if outOfStock}
 						<h3 class="listing__info-count--out">Stock Out</h3>
 					{:else}
@@ -217,7 +218,7 @@
 					<h3>{product.mrp}</h3>
 				</div>
 				<div class="listing__info-saleprice">
-					<img src="/assets/stroke-2px-24px/rupee.svg" alt="" aria-hidden="true" width="18" height="18" />
+					<Icon src="/assets/stroke-2px-24px/rupee.svg" />
 					<h3>{product.salePrice}</h3>
 				</div>
 			</div>
@@ -259,16 +260,16 @@
 			<div class="product__actions">
 				<div class="product__quantity">
 					<button class="quantity-btn" aria-label="Decrease quantity" onclick={decreaseQuantity} disabled={quantity <= 1}>
-						<img src="/assets/stroke-3px-24px/minus.svg" alt="minus" width="20" height="20" />
+						<Icon src="/assets/stroke-3px-24px/minus.svg" size="20px" label="minus" />
 					</button>
 					<span class="quantity-value">{quantity}</span>
 					<button class="quantity-btn" aria-label="Increase quantity" onclick={increaseQuantity} disabled={outOfStock || quantity >= selectedSizeStock}>
-						<img src="/assets/stroke-3px-24px/plus.svg" alt="plus" width="20" height="20" />
+						<Icon src="/assets/stroke-3px-24px/plus.svg" size="20px" label="plus" />
 					</button>
 				</div>
 
 				<button class="btn btn--primary add-to-cart-btn" onclick={addToCart} disabled={!canAdd}>
-					<img src="/assets/stroke-4px-32px/cart.svg" alt="cart" width="24" height="24" />
+					<Icon src="/assets/stroke-4px-32px/cart.svg" size="24px" label="cart" />
 					{!canAdd ? (outOfStock && selectedSize ? 'OUT OF STOCK' : hasSizes && !selectedSize ? 'SELECT A SIZE' : 'OUT OF STOCK') : 'ADD TO CART'}
 				</button>
 			</div>
@@ -400,18 +401,8 @@
 		gap: calc(0.5 * var(--spacing-sm));
 	}
 
-	.listing__info-count img {
-		height: var(--height-icon);
-		filter: var(--filter-secondary);
-	}
-
 	.listing__info-saleprice {
 		color: var(--color-primary);
-	}
-
-	.listing__info-saleprice img {
-		height: var(--height-icon);
-		filter: var(--filter-primary);
 	}
 
 	.product__description {
@@ -496,16 +487,13 @@
 	.quantity-btn {
 		background: none;
 		border: none;
+		color: var(--color-secondary);
 		cursor: pointer;
 		display: flex;
 		align-items: center;
 		justify-content: center;
 		padding: var(--spacing-sm);
 		transition: opacity 0.2s;
-	}
-
-	.quantity-btn img {
-		filter: var(--filter-secondary);
 	}
 
 	.quantity-btn:disabled {

@@ -27,10 +27,6 @@ html {
     --color-background: #f6f6fa;
     --color-surface: #ffffff;
 
-    --filter-primary: brightness(0) saturate(100%) invert(35%) sepia(54%) saturate(4572%) hue-rotate(233deg) brightness(77%) contrast(158%);
-    --filter-secondary: brightness(0) saturate(100%) invert(14%) sepia(92%) saturate(3455%) hue-rotate(243deg) brightness(162%) contrast(84%);
-    --filter-surface: brightness(0) saturate(100%) invert(99%) sepia(3%) saturate(627%) hue-rotate(316deg) brightness(119%) contrast(100%);
-
     --height-logo: 3.5rem;
     --height-icon: 1.1rem;
     --nav-offset: calc(2.5 * var(--spacing-xl));
@@ -212,17 +208,9 @@ a {
     border: 2px solid transparent;
 }
 
-.btn--primary img {
-    filter: var(--filter-surface);
-}
-
 .btn--secondary {
     background-color: transparent;
     color: var(--color-primary);
-}
-
-.btn--secondary img {
-    filter: var(--filter-primary);
 }
 
 .btn--primary:hover {

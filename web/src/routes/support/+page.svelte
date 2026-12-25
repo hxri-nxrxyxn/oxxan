@@ -24,9 +24,9 @@
 </svelte:head>
 
 <main class="support">
-	<div class="support__image">
+	<!-- <div class="support__image">
 		<img src="/assets/others/support.webp" alt="family">
-	</div>	
+	</div> -->	
 	<div class="support__text">
 		<h1>Contact Us</h1>
 		<p>Whether you need help finding the right size, have a question about caring for your footwear, or want to check on a recent order, our dedicated support team is here to help. Let us help you find your perfect fit.</p>
@@ -66,7 +66,7 @@
 		gap: var(--spacing-xl);
 	}
 
-	.support__image {
+	/* .support__image {
 		width: 40%;
 	}
 
@@ -74,7 +74,7 @@
 		width: 100%;
 		height: 100%;
 		object-fit: contain;
-	}
+	} */
 
 	.support__text {
 		width: 40%;
@@ -123,7 +123,7 @@
 			gap: var(--spacing-lg);
 		}
 
-		.support__image,
+		/* .support__image, */
 		.support__text {
 			width: 100%;
 		}

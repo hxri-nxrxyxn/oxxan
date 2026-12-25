@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { auth } from '$lib/auth.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 </script>
 
 <nav class="nav">
@@ -11,21 +12,21 @@
 	<div class="nav__links">
 		{#if auth.isAuthenticated}
 			<a href="/orders" class={['nav__link', page.url.pathname === '/orders' && 'nav__link--active']}>
-				<img src="/assets/stroke-4px-32px/signin.svg" alt="orders" />
+				<Icon src="/assets/stroke-4px-32px/signin.svg" size="var(--spacing-lg)" label="orders" />
 				<span>My Orders</span>
 			</a>
 		{:else}
 			<a href="/signin" class={['nav__link', page.url.pathname === '/signin' && 'nav__link--active']}>
-				<img src="/assets/stroke-4px-32px/signin.svg" alt="signin" />
+				<Icon src="/assets/stroke-4px-32px/signin.svg" size="var(--spacing-lg)" label="signin" />
 				<span>Sign In</span>
 			</a>
 		{/if}
 		<a href="/support" class={['nav__link', page.url.pathname === '/support' && 'nav__link--active']}>
-			<img src="/assets/stroke-4px-32px/support.svg" alt="support" />
+			<Icon src="/assets/stroke-4px-32px/support.svg" size="var(--spacing-lg)" label="support" />
 			<span>Support</span>
 		</a>
 		<a href="/cart" class={['nav__link', page.url.pathname === '/cart' && 'nav__link--active']}>
-			<img src="/assets/stroke-4px-32px/cart.svg" alt="cart" />
+			<Icon src="/assets/stroke-4px-32px/cart.svg" size="var(--spacing-lg)" label="cart" />
 			<span>My Cart</span>
 		</a>
 	</div>
@@ -81,17 +82,8 @@
 		cursor: pointer;
 	}
 
-	.nav__link img {
-		height: var(--spacing-lg);
-		filter: var(--filter-secondary);
-	}
-
 	.nav__link--active {
 		color: var(--color-primary);
-	}
-
-	.nav__link--active img {
-		filter: var(--filter-primary);
 	}
 
 	@media (max-width: 768px) {

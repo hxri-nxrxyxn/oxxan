@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
 		label?: string;
@@ -15,7 +16,7 @@
 	{#if label}
 		<div class="field__label">
 			{#if icon}
-				<img src={icon} alt="" aria-hidden="true" />
+				<Icon src={icon} />
 			{/if}
 			<h3>{label}</h3>
 		</div>
@@ -37,11 +38,6 @@
 		gap: var(--spacing-sm);
 		margin-bottom: var(--spacing-sm);
 		color: var(--color-secondary);
-	}
-
-	.field__label img {
-		height: var(--height-icon);
-		filter: var(--filter-secondary);
 	}
 
 	.field--inline .field__control {

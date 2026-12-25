@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import CartProducts from './CartProducts.svelte';
 	import ProductGrid from '$lib/components/ProductGrid.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 
 	import { cart } from '$lib/cart.svelte';
 	import { auth } from '$lib/auth.svelte';
@@ -75,7 +76,7 @@
 			<p>View your recent orders and track their progress here. Your new footwear is on its way.</p>
 			<br>
 			<div class="cart__row-info">
-				<img src="/assets/stroke-3px-24px/circle-check.svg" alt="circle-check" width="12" height="12" />
+				<Icon src="/assets/stroke-3px-24px/circle-check.svg" size="12px" label="circle-check" />
 				<h3>Order Status</h3>
 			</div>
 			<p>
@@ -122,7 +123,7 @@
 				Sign Out
 			</button>
 			<a href="/" class="btn--secondary btn">
-				<img src="/assets/stroke-3px-24px/shopping-basket.svg" alt="shopping" width="24" height="24" />
+				<Icon src="/assets/stroke-3px-24px/shopping-basket.svg" size="24px" label="shopping" />
 				Shop More
 			</a>
 		</div>
@@ -186,14 +187,10 @@
 	}
 
 	.cart__row-info {
-		color: var(--color-secondary);
+		color: var(--color-primary);
 		display: flex;
 		gap: var(--spacing-md);
 		margin: var(--spacing-md) 0;
-	}
-
-	.cart__row-info > img {
-		filter: var(--filter-primary);
 	}
 
 	.cart__similar {

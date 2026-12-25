@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Product } from '$lib/types';
 	import { imageUrl } from '$lib/config';
+	import Icon from '$lib/components/Icon.svelte';
 
 	interface Props {
 		product: Product;
@@ -26,7 +27,7 @@
 	</div>
 	<div class="listing__info">
 		<div class="listing__info-count">
-			<img src="/assets/stroke-2px-24px/star.svg" alt="" aria-hidden="true" width="18" height="18" />
+			<Icon src="/assets/stroke-2px-24px/star.svg" />
 			{#if product.stock === 0}
 				<h3 class="listing__info-count--out">Stock Out</h3>
 			{:else}
@@ -39,7 +40,7 @@
 				<h3>{product.mrp}</h3>
 			</div>
 			<div class="listing__info-saleprice">
-				<img src="/assets/stroke-2px-24px/rupee.svg" alt="" aria-hidden="true" width="18" height="18" />
+				<Icon src="/assets/stroke-2px-24px/rupee.svg" />
 				<h3>{product.salePrice}</h3>
 			</div>
 		{/if}
@@ -102,11 +103,6 @@
 		gap: calc(0.5 * var(--spacing-sm));
 	}
 
-	.listing__info-count img {
-		height: var(--height-icon);
-		filter: var(--filter-secondary);
-	}
-
 	.listing__info-count--out {
 		font-size: var(--font-xs);
 		text-transform: uppercase;
@@ -118,11 +114,6 @@
 		color: var(--color-primary);
 	}
 
-	.listing__info-saleprice img {
-		height: var(--height-icon);
-		filter: var(--filter-primary);
-	}
-
 	@media (max-width: 768px) {
 		.listing__title {
 			padding: var(--spacing-md);
@@ -132,11 +123,6 @@
 			flex-direction: column;
 			align-items: flex-start;
 			gap: var(--spacing-sm);
-		}
-		.listing__info-count img,
-		.listing__info-saleprice img {
-			width: var(--height-icon);
-			height: auto;
 		}
 	}
 </style>

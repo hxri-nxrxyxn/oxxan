@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { CartItem } from '$lib/types';
 	import { imageUrl } from '$lib/config';
+	import Icon from '$lib/components/Icon.svelte';
 
 	let {
 		cartItems,
@@ -42,7 +43,7 @@
 								{/if}
 								<div class="cart__row-info">
 									<div class="cart__row-info--count">
-										<img src="/assets/stroke-2px-24px/star.svg" alt="rating" aria-hidden="true" width="18" height="18" />
+										<Icon src="/assets/stroke-2px-24px/star.svg" />
 										<h3>{item.stock}</h3>
 									</div>
 									<div class="cart__row-info--maxprice">
@@ -50,18 +51,18 @@
 										<h3>{item.mrp}</h3>
 									</div>
 									<div class="cart__row-info--saleprice">
-										<img src="/assets/stroke-2px-24px/rupee.svg" alt="rupee" aria-hidden="true" width="18" height="18" />
+										<Icon src="/assets/stroke-2px-24px/rupee.svg" />
 										<h3>{item.price}</h3>
 									</div>
 								</div>
 								<div class="cart__row-info">
 									<div class="cart__row-info--quantity">
 										<button type="button" class="icon-btn" onclick={() => decreaseQuantity(item.id, item.size)} aria-label="Decrease quantity" disabled={item.quantity <= 1}>
-											<img src="/assets/stroke-3px-24px/minus.svg" alt="" width="18" height="18" />
+											<Icon src="/assets/stroke-3px-24px/minus.svg" size="18px" />
 										</button>
 										<h3>{item.quantity}</h3>
 										<button type="button" class="icon-btn" onclick={() => increaseQuantity(item.id, item.size)} aria-label="Increase quantity" disabled={item.quantity >= item.stock}>
-											<img src="/assets/stroke-3px-24px/plus.svg" alt="" width="18" height="18" />
+											<Icon src="/assets/stroke-3px-24px/plus.svg" size="18px" />
 										</button>
 									</div>
 								</div>
@@ -70,7 +71,7 @@
 								<div class="cart__row-info">
 									<div class="cart__row-info--totalprice">
 										<p>TOTAL</p>
-										<img src="/assets/stroke-2px-24px/rupee.svg" alt="rupee" aria-hidden="true" width="18" height="18" />
+										<Icon src="/assets/stroke-2px-24px/rupee.svg" size="18px" />
 										<h3>{item.price * item.quantity}</h3>
 									</div>
 								</div>	
@@ -79,7 +80,7 @@
 					</div>
 					<div class="cart__row-action">
 						<button type="button" class="icon-btn" onclick={() => removeItem(item.id, item.size)} aria-label="Remove item">
-							<img src="/assets/stroke-3px-24px/delete.svg" alt="" width="24" height="24" />
+							<Icon src="/assets/stroke-3px-24px/delete.svg" size="24px" />
 						</button>
 					</div>
 				</div>
@@ -88,7 +89,7 @@
 			<div class="cart__total-summary">
 				<h3>Subtotal</h3>
 				<div class="cart__total-summary-price">
-					<img src="/assets/stroke-2px-24px/rupee.svg" alt="rupee" aria-hidden="true" width="24" height="24" />
+					<Icon src="/assets/stroke-2px-24px/rupee.svg" size="24px" />
 					<h3>{cartTotal}</h3>
 				</div>
 			</div>
@@ -97,11 +98,6 @@
 </div>
 
 <style>
-	.cart__row-info--totalprice img,
-	.cart__total-summary-price img {
-		filter: var(--filter-primary);
-	}
-
 	.icon-btn {
 		background: none;
 		border: none;
@@ -114,10 +110,9 @@
 		color: inherit;
 	}
 
-	.cart__row-info--quantity img,
-	.cart__row-action img {
-		filter: var(--filter-secondary);
-		cursor: pointer;
+	.cart__row-info--quantity .icon-btn,
+	.cart__row-action .icon-btn {
+		color: var(--color-secondary);
 		transition: opacity 0.2s;
 	}
 
@@ -126,16 +121,12 @@
 		cursor: not-allowed;
 	}
 
-	.icon-btn:disabled img {
-		cursor: not-allowed;
+	.icon-btn:disabled:hover {
+		opacity: 0.35;
 	}
 
-	.icon-btn:disabled:hover img {
-		opacity: 1;
-	}
-
-	.cart__row-info--quantity img:hover,
-	.cart__row-action img:hover {
+	.cart__row-info--quantity .icon-btn:not(:disabled):hover,
+	.cart__row-action .icon-btn:not(:disabled):hover {
 		opacity: 0.7;
 	}
 
@@ -171,8 +162,8 @@
 		flex: 1;
 	}
 
-	.cart__row-action img {
-		transform: translateX(calc( -1 * var(--spacing-lg)));
+	.cart__row-action :global(.icon) {
+		transform: translateX(calc(-1 * var(--spacing-lg)));
 	}
 
 	.cart__row-title {
@@ -250,11 +241,6 @@
 		padding: var(--spacing-sm) var(--spacing-md);
 	}
 
-	.cart__row-info--count img {
-		height: var(--height-icon);
-		filter: var(--filter-secondary);
-	}
-
 	.cart__row-info--quantity h3 {
 		color: var(--color-primary);
 		min-width: 1ch;
@@ -263,11 +249,6 @@
 
 	.cart__row-info--saleprice {
 		color: var(--color-primary);
-	}
-
-	.cart__row-info--saleprice img {
-		height: var(--height-icon);
-		filter: var(--filter-primary);
 	}
 
 	.cart__total-summary {
@@ -311,11 +292,18 @@
 			position: absolute;
 			top: var(--spacing-sm);
 			right: var(--spacing-sm);
+			z-index: 2;
 		}
 
-		.cart__row-action img {
+		.cart__row-action .icon-btn {
+			background-color: var(--color-surface);
+			color: var(--color-primary);
+			padding: var(--spacing-sm);
+			border: 1px solid var(--color-input);
+		}
+
+		.cart__row-action :global(.icon) {
 			transform: none;
-			filter: var(--filter-surface);
 		}
 	}
 </style>

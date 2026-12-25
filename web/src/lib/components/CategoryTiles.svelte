@@ -186,18 +186,6 @@
 							{/each}
 						</span>
 					</div>
-					<div class="tile-back" aria-hidden="true">
-						<div
-							class="tile-blur-bg"
-							style:background-image="url('{imageUrl(category.image)}')"
-						></div>
-						<div class="tile-overlay"></div>
-						<span class="tile-text">
-							{#each category.name.split(' ') as word, idx (idx)}
-								{word}{#if idx < category.name.split(' ').length - 1}<br />{/if}
-							{/each}
-						</span>
-					</div>
 				</div>
 			</a>
 		{/each}
@@ -212,10 +200,6 @@
 				<div class="tile-inner">
 					<div class="tile-front tile-front--more">
 						<span class="tile-text">MORE</span>
-					</div>
-					<div class="tile-back" aria-hidden="true">
-						<div class="tile-overlay"></div>
-						<span class="tile-text">EXPLORE ALL</span>
 					</div>
 				</div>
 			</button>
@@ -245,7 +229,6 @@
 	.tile {
 		flex: 0 0 calc(12.5% - (var(--spacing-md) * 7 / 8));
 		height: 20vh;
-		perspective: 1000px;
 		cursor: url('/assets/filled-shapes/cursor.svg') 0 0, pointer;
 		text-decoration: none;
 		display: block;
@@ -258,21 +241,9 @@
 		position: relative;
 		width: 100%;
 		height: 100%;
-		transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-		transform-style: preserve-3d;
 	}
 
-	.tile:hover .tile-inner,
-	.tile:focus-visible .tile-inner {
-		transform: rotateY(180deg);
-	}
-
-	.tile--selected .tile-front {
-		border: var(--border) solid var(--color-primary);
-	}
-
-	.tile-front,
-	.tile-back {
+	.tile-front {
 		position: absolute;
 		inset: 0;
 		overflow: hidden;
@@ -280,15 +251,21 @@
 		align-items: center;
 		justify-content: center;
 		padding: 0.5rem;
-		backface-visibility: hidden;
-		-webkit-backface-visibility: hidden;
-	}
-
-	.tile-front {
+		border: 2px solid transparent;
 		background-size: cover;
 		background-position: center;
 		background-repeat: no-repeat;
 		background-color: var(--color-primary);
+		transition: border-color 0.2s ease;
+	}
+
+	.tile:hover .tile-front,
+	.tile:focus-visible .tile-front {
+		border: 2px solid var(--color-primary);
+	}
+
+	.tile--selected .tile-front {
+		border: var(--border) solid var(--color-primary);
 	}
 
 	.tile-front--more {
@@ -299,34 +276,6 @@
 	.tile-front--more .tile-text {
 		color: var(--color-secondary);
 		text-shadow: none;
-	}
-
-	.tile-back {
-		transform: rotateY(180deg);
-		border: var(--border) solid var(--color-primary);
-		background-color: var(--color-primary);
-	}
-
-	.tile-blur-bg {
-		position: absolute;
-		inset: -15px;
-		background-size: cover;
-		background-position: center;
-		background-repeat: no-repeat;
-		filter: blur(10px) brightness(0.75);
-		transform: scale(1.1);
-		transition: transform 0.4s ease;
-	}
-
-	.tile:hover .tile-blur-bg {
-		transform: scale(1.18);
-	}
-
-	.tile-overlay {
-		position: absolute;
-		inset: 0;
-		background: radial-gradient(circle at center, rgba(0, 0, 0, 0.15) 0%, rgba(0, 0, 0, 0.45) 100%);
-		z-index: 1;
 	}
 
 	.tile-text {
@@ -364,12 +313,6 @@
 
 		.tile-text {
 			font-size: var(--font-sm);
-		}
-
-		/* No flip on touch: tapping a tile navigates instead */
-		.tile:hover .tile-inner,
-		.tile:focus-visible .tile-inner {
-			transform: none;
 		}
 	}
 

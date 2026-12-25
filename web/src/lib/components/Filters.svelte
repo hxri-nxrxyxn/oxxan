@@ -1,5 +1,6 @@
 <script lang="ts">
 	import Field from '$lib/components/Field.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import { getCategories } from '$lib/data';
 	import type { Category } from '$lib/types';
 	import { goto } from '$app/navigation';
@@ -68,7 +69,7 @@
 
 <div class="shop__filters">
 	<button class="btn btn--secondary filters__toggle" onclick={() => (showFilters = !showFilters)} aria-expanded={showFilters}>
-		<img src="/assets/stroke-3px-24px/funnel.svg" alt="funnel" />
+		<Icon src="/assets/stroke-3px-24px/funnel.svg" size="12px" label="funnel" />
 		{showFilters ? 'HIDE FILTERS' : 'SHOW FILTERS'}
 	</button>
 	<div class="shop__filters-fields" class:open={showFilters}>
@@ -152,11 +153,6 @@
 
 	.filters__toggle {
 		display: none;
-	}
-
-	.filters__toggle img {
-		width: 12px;
-		height: 12px;
 	}
 
 	@media (max-width: 768px) {

@@ -3,6 +3,7 @@
 	import CartProducts from './CartProducts.svelte';
 	import Checkout from './Checkout.svelte';
 	import ProductGrid from '$lib/components/ProductGrid.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 
 	import { cart } from '$lib/cart.svelte';
 	
@@ -45,7 +46,7 @@
 			<p>Take a moment to review your selected footwear before proceeding to secure checkout. Your new pair is almost yours.</p>
 			<br>
 			<div class="cart__row-info">
-				<img src="/assets/stroke-3px-24px/info.svg" alt="info" width="12" height="12" />
+				<Icon src="/assets/stroke-3px-24px/info.svg" size="12px" label="info" />
 				<h3>Quality Promise</h3>
 			</div>
 			<p>
@@ -53,7 +54,7 @@
 			</p>
 			<br>
 			<div class="cart__row-info">
-				<img src="/assets/stroke-3px-24px/circle-check.svg" alt="circle-check" width="12" height="12" />
+				<Icon src="/assets/stroke-3px-24px/circle-check.svg" size="12px" label="circle-check" />
 				<h3>Shipping & Support</h3>
 			</div>
 			<p>
@@ -87,16 +88,16 @@
 		<div class="btns">
 			{#if !showCheckout}
 				<button class="btn--primary btn" onclick={() => showCheckout = true} disabled={cartItems.length === 0}>
-					<img src="/assets/stroke-3px-24px/credit-card.svg" alt="card" width="24" height="24" />
+					<Icon src="/assets/stroke-3px-24px/credit-card.svg" size="24px" label="card" />
 					PAY ₹{cartTotal}
 				</button>
 				<a href="/" class="btn--secondary btn">
-					<img src="/assets/stroke-3px-24px/shopping-basket.svg" alt="shopping" width="24" height="24" />
+					<Icon src="/assets/stroke-3px-24px/shopping-basket.svg" size="24px" label="shopping" />
 					Shop More
 				</a>
 			{:else}
 				<button class="btn--primary btn" onclick={() => showCheckout = true} disabled={cartItems.length === 0}>
-					<img src="/assets/stroke-3px-24px/credit-card.svg" alt="card" width="24" height="24" />
+					<Icon src="/assets/stroke-3px-24px/credit-card.svg" size="24px" label="card" />
 					PURCHASE
 				</button>
 				<button class="btn--secondary btn" onclick={() => showCheckout = false}>
@@ -164,14 +165,10 @@
 	}
 
 	.cart__row-info {
-		color: var(--color-secondary);
+		color: var(--color-primary);
 		display: flex;
 		gap: var(--spacing-md);
 		margin: var(--spacing-md) 0;
-	}
-
-	.cart__row-info > img {
-		filter: var(--filter-primary);
 	}
 
 	.cart__similar {
