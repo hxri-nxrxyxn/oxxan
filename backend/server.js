@@ -10,6 +10,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import Razorpay from 'razorpay';
 import { sendOrderEmail } from './emails.js';
+import { sendTelegramOrderAlert } from './telegram.js';
 import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { authenticateAdmin, authenticateUser, JWT_SECRET } from './middleware/auth.js';
@@ -595,6 +596,11 @@ function notifyOrderStatus(orderId, status) {
 		sendOrderEmail({ order, items, status }).catch((err) => {
 			console.error(`Order email error (#${orderId}, ${status}):`, err?.message || err);
 		});
+		if (status === 'new' || status === 'cancelled') {
+			sendTelegramOrderAlert({ order, items, status }).catch((err) => {
+				console.error(`Telegram order alert error (#${orderId}, ${status}):`, err?.message || err);
+			});
+		}
 	} catch (err) {
 		console.error(`Failed to load order #${orderId} for email:`, err?.message || err);
 	}
