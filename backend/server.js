@@ -381,7 +381,7 @@ app.get('/api/categories', (req, res) => {
 		const categories = db.prepare(`
 			SELECT c.id, c.name, i.thumb_url as image 
 			FROM categories c 
-			JOIN images i ON c.imageId = i.uid
+			LEFT JOIN images i ON c.imageId = i.uid
 		`).all();
 		res.json(categories);
 	} catch (err) {
@@ -831,23 +831,21 @@ app.get('/api/orders', authenticateUser, (req, res) => {
 app.post('/api/orders/:id/cancel', authenticateUser, (req, res) => {
 	try {
 		const { id } = req.params;
-		const order = db.prepare('SELECT * FROM orders WHERE id = ? AND email = ?').get(id, req.user.email);
+		const order = db.prepare('SELECT id, status FROM orders WHERE id = ? AND email = ?').get(id, req.user.email);
 		if (!order) {
 			return res.status(404).json({ error: 'Order not found' });
 		}
-		if (order.status !== 'pending') {
+		if (order.status !== 'pending' && order.status !== 'new') {
 			return res.status(400).json({ error: 'Cannot cancel an order that is already ' + order.status });
 		}
-		
-		db.prepare('UPDATE orders SET status = "cancelled" WHERE id = ?').run(id);
-		
-		// Optionally restore stock
+
 		const items = db.prepare('SELECT productId, quantity, size FROM order_items WHERE orderId = ?').all(id);
-		const updateStock = db.prepare('UPDATE products SET stock = stock + ? WHERE id = ?');
+		const updateStock = db.prepare('UPDATE products SET stock = stock + ?, sold = MAX(0, sold - ?) WHERE id = ?');
 		const updateSizeStock = db.prepare('UPDATE product_sizes SET stock = stock + ? WHERE productId = ? AND size = ?');
 		const transaction = db.transaction(() => {
+			db.prepare("UPDATE orders SET status = 'cancelled' WHERE id = ?").run(id);
 			for (const item of items) {
-				updateStock.run(item.quantity, item.productId);
+				updateStock.run(item.quantity, item.quantity, item.productId);
 				if (item.size) updateSizeStock.run(item.quantity, item.productId, item.size);
 			}
 		});
@@ -1006,18 +1004,27 @@ app.put('/api/admin/orders/:id/status', (req, res) => {
 		const transaction = db.transaction(() => {
 			const order = db.prepare('SELECT status FROM orders WHERE id = ?').get(req.params.id);
 			if (!order) throw new Error('Order not found');
-			
-			// If moving to cancelled, refund stock
+
+			const items = db.prepare('SELECT productId, quantity, size FROM order_items WHERE orderId = ?').all(req.params.id);
+
+			// Moving to cancelled: restore stock and decrement sold
 			if (status === 'cancelled' && order.status !== 'cancelled') {
-				const items = db.prepare('SELECT productId, quantity, size FROM order_items WHERE orderId = ?').all(req.params.id);
-				const updateStock = db.prepare('UPDATE products SET stock = stock + ?, sold = MAX(0, sold - ?) WHERE id = ?');
-				const updateSizeStock = db.prepare('UPDATE product_sizes SET stock = stock + ? WHERE productId = ? AND size = ?');
+				const restoreStock = db.prepare('UPDATE products SET stock = stock + ?, sold = MAX(0, sold - ?) WHERE id = ?');
+				const restoreSizeStock = db.prepare('UPDATE product_sizes SET stock = stock + ? WHERE productId = ? AND size = ?');
 				for (const item of items) {
-					updateStock.run(item.quantity, item.quantity, item.productId);
-					if (item.size) updateSizeStock.run(item.quantity, item.productId, item.size);
+					restoreStock.run(item.quantity, item.quantity, item.productId);
+					if (item.size) restoreSizeStock.run(item.quantity, item.productId, item.size);
+				}
+			} else if (order.status === 'cancelled' && status !== 'cancelled') {
+				// Reopening a cancelled order: re-deduct stock so toggling status can't inflate inventory
+				const deductStock = db.prepare('UPDATE products SET stock = MAX(0, stock - ?), sold = sold + ? WHERE id = ?');
+				const deductSizeStock = db.prepare('UPDATE product_sizes SET stock = MAX(0, stock - ?) WHERE productId = ? AND size = ?');
+				for (const item of items) {
+					deductStock.run(item.quantity, item.quantity, item.productId);
+					if (item.size) deductSizeStock.run(item.quantity, item.productId, item.size);
 				}
 			}
-			
+
 			db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(status, req.params.id);
 		});
 		
@@ -1492,8 +1499,11 @@ app.get('/api/admin/raw-categories', (req, res) => {
 app.post('/api/admin/categories', (req, res) => {
 	try {
 		const { id, name, imageId } = req.body;
-		db.prepare('INSERT INTO categories (id, name, imageId) VALUES (?, ?, ?)').run(id, name, imageId);
-		relocateImage(imageId, safeFolder(id), 'example');
+		const cleanImageId = imageId ? String(imageId).trim() : '';
+		db.prepare('INSERT INTO categories (id, name, imageId) VALUES (?, ?, ?)').run(id, name, cleanImageId);
+		if (cleanImageId) {
+			relocateImage(cleanImageId, safeFolder(id), 'example');
+		}
 		res.json({ message: 'Category created' });
 	} catch (err) {
 		res.status(500).json({ error: err.message });
@@ -1508,6 +1518,7 @@ app.put('/api/admin/categories/:id', (req, res) => {
 		const oldCat = db.prepare('SELECT id, imageId FROM categories WHERE id = ?').get(oldId);
 		if (!oldCat) return res.status(404).json({ error: 'Category not found' });
 		const oldImageId = oldCat?.imageId;
+		const cleanImageId = imageId !== undefined ? (imageId ? String(imageId).trim() : '') : (oldImageId || '');
 
 		// Resolve the final id: the front-end auto-generates a slug from the name,
 		// so editing the name may also change the id (slug).
@@ -1527,7 +1538,7 @@ app.put('/api/admin/categories/:id', (req, res) => {
 			if (finalId !== oldId) {
 				// Insert a new row under the new id, repoint all references, then drop the old row.
 				// (Doing it this way keeps the SQLite foreign-key constraints satisfied.)
-				db.prepare('INSERT INTO categories (id, name, imageId) VALUES (?, ?, ?)').run(finalId, name, imageId);
+				db.prepare('INSERT INTO categories (id, name, imageId) VALUES (?, ?, ?)').run(finalId, name, cleanImageId);
 				db.prepare('UPDATE products SET categoryId = ? WHERE categoryId = ?').run(finalId, oldId);
 
 				// Repoint layout tiles that reference the old category id
@@ -1536,7 +1547,7 @@ app.put('/api/admin/categories/:id', (req, res) => {
 
 				db.prepare('DELETE FROM categories WHERE id = ?').run(oldId);
 			} else {
-				db.prepare('UPDATE categories SET name = ?, imageId = ? WHERE id = ?').run(name, imageId, oldId);
+				db.prepare('UPDATE categories SET name = ?, imageId = ? WHERE id = ?').run(name, cleanImageId, oldId);
 			}
 		});
 
@@ -1556,13 +1567,15 @@ app.put('/api/admin/categories/:id', (req, res) => {
 		}
 
 		// If oldImageId was replaced or removed, clean it up if no longer used anywhere
-		if (oldImageId && oldImageId !== imageId) {
+		if (oldImageId && oldImageId !== cleanImageId) {
 			cleanOrphanImages();
 			removeEmptyDirectories(UPLOADS_ROOT);
 		}
 
 		// Move the (possibly new) cover into its slug folder
-		relocateImage(imageId, safeFolder(finalId), 'example');
+		if (cleanImageId) {
+			relocateImage(cleanImageId, safeFolder(finalId), 'example');
+		}
 
 		res.json({ message: 'Category updated', id: finalId });
 	} catch (err) {

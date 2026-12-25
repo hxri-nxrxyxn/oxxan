@@ -212,15 +212,24 @@ export async function refreshCategories() {
 	}
 }
 
-/** Lightweight poller that syncs new/customer-updated orders without disturbing products. */
+/** Lightweight poller that syncs orders and live stock counts. */
 export async function refreshOrders() {
 	if (!auth.user) return; // don't poll if not logged in
 	try {
-		const res = await apiFetch(`${API_BASE}/admin/orders`, { cache: 'no-store' });
-		if (!res.ok) return;
-		const data = await res.json();
-		ordersState.length = 0;
-		ordersState.push(...data);
+		const [ordRes, prodRes] = await Promise.all([
+			apiFetch(`${API_BASE}/admin/orders`, { cache: 'no-store' }),
+			apiFetch(`${API_BASE}/admin/products`, { cache: 'no-store' })
+		]);
+		if (ordRes.ok) {
+			const data = await ordRes.json();
+			ordersState.length = 0;
+			ordersState.push(...data);
+		}
+		if (prodRes.ok) {
+			const data = await prodRes.json();
+			productsState.length = 0;
+			productsState.push(...data);
+		}
 	} catch (err) {
 		// handle or swallow error
 	}
@@ -270,25 +279,60 @@ export function addProduct(p: Product) {
 	broadcast(patch);
 }
 
-export async function updateProduct(id: string, fields: Partial<Product>) {
+export async function updateProduct(id: string, fields: Partial<Product>): Promise<boolean> {
 	const p = productsState.find((x) => x.id === id);
-	if (!p) return;
-	
+	if (!p) return false;
+
+	const previous = {
+		...p,
+		...(p.sizes ? { sizes: p.sizes.map((s) => ({ ...s })) } : {})
+	};
+
+	// Map frontend field names to backend API columns
+	const apiPayload: Record<string, unknown> = { ...fields };
+	if ('price' in fields) {
+		apiPayload.salePrice = fields.price;
+		delete apiPayload.price;
+	}
+	if ('offerPrice' in fields) {
+		apiPayload.mrp = fields.offerPrice;
+		delete apiPayload.offerPrice;
+	}
+	if ('name' in fields) {
+		apiPayload.title = fields.name;
+		delete apiPayload.name;
+	}
+	if ('category' in fields) {
+		apiPayload.categoryId = fields.category;
+		delete apiPayload.category;
+	}
+	if ('details' in fields) {
+		apiPayload.subtitle = fields.details;
+		delete apiPayload.details;
+	}
+
 	// optimistic update
 	Object.assign(p, fields);
 	bump();
-	const patch: StorePatch = { action: "product:update", payload: { id, fields } };
-	broadcast(patch);
 
-	// send to backend
 	try {
-		await apiFetch(`${API_BASE}/admin/products/${id}`, {
+		const res = await apiFetch(`${API_BASE}/admin/products/${id}`, {
 			method: 'PUT',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(fields)
+			body: JSON.stringify(apiPayload)
 		});
-	} catch (e) {
-		// handle or swallow error
+		if (!res.ok) {
+			Object.assign(p, previous);
+			bump();
+			return false;
+		}
+		const patch: StorePatch = { action: "product:update", payload: { id, fields } };
+		broadcast(patch);
+		return true;
+	} catch {
+		Object.assign(p, previous);
+		bump();
+		return false;
 	}
 }
 

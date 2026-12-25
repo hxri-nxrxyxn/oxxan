@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import type { PageData } from './$types';
 	import ProductGrid from '$lib/components/ProductGrid.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -6,6 +7,7 @@
 	import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 	import { toast } from '$lib/toast.svelte';
 	import { cart } from '$lib/cart.svelte';
+	import { getProduct } from '$lib/data';
 	import { imageUrl } from '$lib/config';
 	
 	interface Props {
@@ -13,7 +15,34 @@
 	}
 
 	let { data }: Props = $props();
-	let { product, similarProducts } = $derived(data);
+	let liveProduct = $state<PageData['product'] | null>(null);
+	let product = $derived(liveProduct ?? data.product);
+	let similarProducts = $derived(data.similarProducts);
+
+	$effect(() => {
+		const id = data.product.id;
+		liveProduct = null;
+		getProduct(id).then((fresh) => {
+			if (fresh && fresh.id === id) {
+				liveProduct = fresh;
+			}
+		});
+	});
+
+	onMount(() => {
+		const handleVisibility = () => {
+			if (document.visibilityState === 'visible') {
+				const id = data.product.id;
+				getProduct(id).then((fresh) => {
+					if (fresh && fresh.id === id) {
+						liveProduct = fresh;
+					}
+				});
+			}
+		};
+		document.addEventListener('visibilitychange', handleVisibility);
+		return () => document.removeEventListener('visibilitychange', handleVisibility);
+	});
 	
 	let productJsonLd = $derived(
 		JSON.stringify({
@@ -62,6 +91,12 @@
 		hasSizes ? selectedSize !== '' && selectedSizeStock > 0 : product.stock > 0
 	);
 	let displayStock = $derived(hasSizes && selectedSize ? selectedSizeStock : product.stock);
+
+	$effect(() => {
+		if (selectedSizeStock > 0 && quantity > selectedSizeStock) {
+			quantity = selectedSizeStock;
+		}
+	});
 
 	let activeImageIndex = $state(0);
 	let galleryImages = $derived((product.gallery && product.gallery.length > 0 ? product.gallery : [{url: product.highResImage || product.image, thumb_url: product.image, alt: product.title}]).map(img => ({ ...img, url: imageUrl(img.url), thumb_url: imageUrl(img.thumb_url) })));

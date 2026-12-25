@@ -21,8 +21,7 @@ db.exec(`
 	CREATE TABLE IF NOT EXISTS categories (
 		id TEXT PRIMARY KEY,
 		name TEXT NOT NULL,
-		imageId TEXT NOT NULL,
-		FOREIGN KEY(imageId) REFERENCES images(uid)
+		imageId TEXT DEFAULT ''
 	);
 
 	CREATE TABLE IF NOT EXISTS products (

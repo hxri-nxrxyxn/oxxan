@@ -125,21 +125,56 @@
 	let restockOpen = $state(false);
 	let restockItem = $state<import("$lib/types").Product | null>(null);
 	let restockQty = $state<number>(0);
+	let restockSizes = $state<{ size: string; add: number; current: number }[]>([]);
+	let restocking = $state(false);
 
 	function openRestock(p: import("$lib/types").Product) {
 		restockItem = p;
 		restockQty = 0;
+		restockSizes = (p.sizes ?? []).map((s) => ({ size: s.size, current: s.stock, add: 0 }));
 		restockOpen = true;
 	}
 
-	function applyRestock() {
-		if (!restockItem) return;
-		if (!restockQty || restockQty <= 0) return toast.error("Enter a valid quantity");
-		
-		updateProduct(restockItem.id, { stock: restockItem.stock + restockQty });
-		toast.success(`Restocked ${restockQty} units of "${restockItem.name}"`);
-		restockOpen = false;
-		restockItem = null;
+	async function applyRestock() {
+		if (!restockItem || restocking) return;
+		const item = restockItem;
+		restocking = true;
+		try {
+			if (restockSizes.length > 0) {
+				const addedTotal = restockSizes.reduce((sum, s) => sum + Math.max(0, Number(s.add) || 0), 0);
+				if (addedTotal <= 0) {
+					toast.error("Enter a positive quantity for at least one size");
+					return;
+				}
+				const nextSizes = restockSizes.map((s) => ({
+					size: s.size,
+					stock: s.current + Math.max(0, Number(s.add) || 0)
+				}));
+				const nextStock = nextSizes.reduce((sum, s) => sum + s.stock, 0);
+				const ok = await updateProduct(item.id, { sizes: nextSizes, stock: nextStock });
+				if (!ok) {
+					toast.error("Failed to restock product");
+					return;
+				}
+				toast.success(`Restocked ${addedTotal} units of "${item.name}"`);
+			} else {
+				const qty = Number(restockQty) || 0;
+				if (qty <= 0) {
+					toast.error("Enter a valid quantity");
+					return;
+				}
+				const ok = await updateProduct(item.id, { stock: item.stock + qty });
+				if (!ok) {
+					toast.error("Failed to restock product");
+					return;
+				}
+				toast.success(`Restocked ${qty} units of "${item.name}"`);
+			}
+			restockOpen = false;
+			restockItem = null;
+		} finally {
+			restocking = false;
+		}
 	}
 	function removeDead(id: string) {
 		const p = productsState.find((x) => x.id === id);
@@ -391,16 +426,29 @@
 		</Dialog.Header>
 
 		<div class="flex flex-col gap-4 py-2">
-			<div class="flex flex-col gap-1.5">
-				<Label for="r-qty">Units Received</Label>
-				<Input id="r-qty" type="number" min="1" bind:value={restockQty} placeholder="Enter quantity received" />
-			</div>
+			{#if restockSizes.length > 0}
+				<p class="text-xs text-muted-foreground">Add units received per size — total stock updates automatically.</p>
+				<div class="flex flex-col gap-2">
+					{#each restockSizes as s (s.size)}
+						<div class="flex items-center gap-3">
+							<Label class="w-24 shrink-0">Size {s.size}</Label>
+							<span class="w-20 text-xs text-muted-foreground">Now: {s.current}</span>
+							<Input type="number" min="0" bind:value={s.add} placeholder="+0" onfocus={(e) => e.currentTarget.select()} />
+						</div>
+					{/each}
+				</div>
+			{:else}
+				<div class="flex flex-col gap-1.5">
+					<Label for="r-qty">Units Received</Label>
+					<Input id="r-qty" type="number" min="1" bind:value={restockQty} placeholder="Enter quantity received" />
+				</div>
+			{/if}
 		</div>
 
 		<Dialog.Footer>
-			<Button variant="outline" onclick={() => (restockOpen = false)}>Cancel</Button>
-			<Button onclick={applyRestock} disabled={!restockQty}>
-				Confirm Restock
+			<Button variant="outline" onclick={() => (restockOpen = false)} disabled={restocking}>Cancel</Button>
+			<Button onclick={applyRestock} disabled={restocking || (restockSizes.length === 0 && !restockQty)}>
+				{restocking ? "Saving…" : "Confirm Restock"}
 			</Button>
 		</Dialog.Footer>
 	</Dialog.Content>

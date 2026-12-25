@@ -39,10 +39,6 @@
 									<p class="cart__row-size">Size: {item.size}</p>
 								{/if}
 								<div class="cart__row-info">
-									<div class="cart__row-info--count">
-										<Icon src="/assets/stroke-2px-24px/star.svg" />
-										<h3>{item.stock}</h3>
-									</div>
 									<div class="cart__row-info--maxprice">
 										<p>MRP</p>
 										<h3>{item.mrp}</h3>
