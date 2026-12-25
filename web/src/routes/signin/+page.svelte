@@ -58,9 +58,9 @@
 			<h1>Sign In</h1>
 			<p>Welcome back to Oxxan Sports. Sign in to your account to view your past orders, track deliveries, and manage your preferences.</p>
 		</div>
-		<div class="auth__desc-image">
+		<!-- <div class="auth__desc-image">
 			<img src="/assets/types/banner-1.webp" alt="signin">
-		</div>
+		</div> -->
 	</div>
 	<div class="auth__form">
 		<form class="auth__fieldset" onsubmit={handleSubmit} autocomplete="off">
@@ -122,7 +122,7 @@
 		color: var(--color-secondary);
 	}
 
-	.auth__desc-image {
+	/* .auth__desc-image {
 		margin-top: var(--spacing-lg);
 		background-color: var(--color-input);
 		aspect-ratio: 4 / 3;
@@ -132,7 +132,7 @@
 		height: 100%;
 		width: 100%;
 		object-fit: cover;
-	}
+	} */
 
 	.auth__form {
         width: 60%;

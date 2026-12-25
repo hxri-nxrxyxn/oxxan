@@ -30,7 +30,6 @@
 		property="og:description"
 		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear."
 	/>
-	<meta property="og:image" content="https://oxxansports.com/assets/types/banner-1.webp" />
 
 	<!-- Twitter -->
 	<meta name="twitter:card" content="summary_large_image" />
@@ -40,7 +39,6 @@
 		name="twitter:description"
 		content="Discover Oxxan Sports performance footwear. Shop running shoes, training sneakers, casual trainers, formal shoes, sandals, boots, and kids' footwear."
 	/>
-	<meta name="twitter:image" content="https://oxxansports.com/assets/types/banner-1.webp" />
 
 	{@html `<script type="application/ld+json">${websiteJsonLd}</script>`}
 </svelte:head>

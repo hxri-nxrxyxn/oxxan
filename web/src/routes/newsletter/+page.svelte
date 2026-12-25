@@ -35,9 +35,9 @@
 			<button class="btn btn--primary newsletter__btn" onclick={handleSubscribe} disabled={!email}>Subscribe</button>
 		</div>
 	</div>
-	<div class="newsletter__image">
+	<!-- <div class="newsletter__image">
 		<img src="/assets/types/banner-2.webp" alt="Oxxan Sports Newsletter">
-	</div>
+	</div> -->
 </main>
 
 <SimilarProducts />
@@ -56,7 +56,7 @@
 		justify-content: center;
 	}
 
-	.newsletter__image {
+	/* .newsletter__image {
 		width: 40%;
 		background-color: var(--color-input);
 		height: 80vh;
@@ -66,7 +66,7 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-	}
+	} */
 
 	.newsletter__title {
 		color: var(--color-primary);
@@ -101,22 +101,22 @@
 		.newsletter__text {
 			width: 60%;
 		}
-		.newsletter__image {
+		/* .newsletter__image {
 			width: 35%;
-		}
+		} */
 	}
 
 	@media (max-width: 768px) {
 		.newsletter {
 			flex-direction: column;
 		}
-		.newsletter__text, .newsletter__image {
+		.newsletter__text {
 			width: 100%;
 		}
-		.newsletter__image {
+		/* .newsletter__image {
 			height: 50vh;
 			order: -1;
-		}
+		} */
 		.newsletter__form {
 			padding: var(--spacing-lg);
 		}

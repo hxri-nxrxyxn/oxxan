@@ -60,9 +60,9 @@
 			<h1>Sign Up</h1>
 			<p>Join the Oxxan Sports family and start your journey in performance footwear. Creating an account lets you track orders, save your favourite pairs, and check out faster.</p>
 		</div>
-		<div class="auth__desc-image">
+		<!-- <div class="auth__desc-image">
 			<img src="/assets/types/banner-2.webp" alt="signup">
-		</div>
+		</div> -->
 	</div>
 	<div class="auth__form">
 		<form class="auth__fieldset" onsubmit={handleSubmit} autocomplete="off">
@@ -134,7 +134,7 @@
 		color: var(--color-secondary);
 	}
 
-	.auth__desc-image {
+	/* .auth__desc-image {
 		margin-top: var(--spacing-lg);
 		background-color: var(--color-input);
 		aspect-ratio: 4 / 3;
@@ -144,7 +144,7 @@
 		height: 100%;
 		width: 100%;
 		object-fit: cover;
-	}
+	} */
 
 	.auth__form {
 		width: 40%;
