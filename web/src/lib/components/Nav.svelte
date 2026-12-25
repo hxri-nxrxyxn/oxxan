@@ -52,7 +52,6 @@
 
 	.nav__logo img {
 		height: var(--height-logo);
-		filter: var(--filter-primary);
 	}
 
 	.nav__brand {

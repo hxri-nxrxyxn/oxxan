@@ -103,7 +103,6 @@
 
 	.preloader__logo {
 		height: var(--height-logo);
-		filter: var(--filter-primary);
 	}
 
 	.preloader__branding {
