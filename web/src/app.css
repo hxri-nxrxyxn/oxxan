@@ -20,15 +20,15 @@ html {
 :root {
     --font-family: 'Inter', sans-serif;
 
-    --color-primary: #584934;
-    --color-secondary: #a89278;
+    --color-primary: #3223ee;
+    --color-secondary: #6459eb;
     --color-tile: #ffffff;
-    --color-input: #f2f0ec;
-    --color-background: #faf9f6;
+    --color-input: #ececf5;
+    --color-background: #f6f6fa;
     --color-surface: #ffffff;
 
-    --filter-primary: brightness(0) saturate(100%) invert(26%) sepia(32%) saturate(507%) hue-rotate(356deg) brightness(92%) contrast(85%);
-    --filter-secondary: brightness(0) saturate(100%) invert(75%) sepia(2%) saturate(3669%) hue-rotate(351deg) brightness(77%) contrast(99%); 
+    --filter-primary: brightness(0) saturate(100%) invert(35%) sepia(54%) saturate(4572%) hue-rotate(233deg) brightness(77%) contrast(158%);
+    --filter-secondary: brightness(0) saturate(100%) invert(14%) sepia(92%) saturate(3455%) hue-rotate(243deg) brightness(162%) contrast(84%);
     --filter-surface: brightness(0) saturate(100%) invert(99%) sepia(3%) saturate(627%) hue-rotate(316deg) brightness(119%) contrast(100%);
 
     --height-logo: 3.5rem;

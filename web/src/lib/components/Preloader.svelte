@@ -78,7 +78,7 @@
 <div class="preloader" bind:this={overlayRef}>
 	<div class="preloader__content">
 		<img class="preloader__logo" src="/assets/filled-shapes/logo.svg" alt="Oxxan Sports" />
-		<img class="preloader__branding" src="/assets/filled-shapes/branding.svg" alt="Oxxan Sports" />
+		<span class="preloader__branding">OXXAN</span>
 		<div class="preloader__line" aria-hidden="true"></div>
 	</div>
 </div>
@@ -107,8 +107,13 @@
 	}
 
 	.preloader__branding {
-		height: 1.5rem;
-		filter: var(--filter-primary);
+		font-family: 'Oswald', sans-serif;
+		font-weight: 700;
+		font-size: 2.5rem;
+		line-height: 1;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+		color: var(--color-primary);
 	}
 
 	.preloader__line {

@@ -6,7 +6,7 @@
 <nav class="nav">
 	<a href="/" class="nav__logo">
 		<img src="/assets/filled-shapes/logo.svg" alt="logo" />
-		<img src="/assets/filled-shapes/branding.svg" alt="branding" />
+		<span class="nav__brand">OXXAN</span>
 	</a>
 	<div class="nav__links">
 		{#if auth.isAuthenticated}
@@ -52,7 +52,17 @@
 
 	.nav__logo img {
 		height: var(--height-logo);
-		filter: var(--filter-secondary);
+		filter: var(--filter-primary);
+	}
+
+	.nav__brand {
+		font-family: 'Oswald', sans-serif;
+		font-weight: 700;
+		font-size: var(--height-logo);
+		line-height: 0.9;
+		letter-spacing: 0.02em;
+		text-transform: uppercase;
+		color: var(--color-primary);
 	}
 
 	.nav__links {
