@@ -19,6 +19,21 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+// Trust the reverse proxy in front of Express so req.ip and express-rate-limit
+// use the real client address from X-Forwarded-For instead of the proxy IP.
+const trustProxyEnv = process.env.TRUST_PROXY;
+if (trustProxyEnv === 'false') {
+	app.set('trust proxy', false);
+} else if (trustProxyEnv === 'true') {
+	app.set('trust proxy', true);
+} else if (trustProxyEnv !== undefined && trustProxyEnv !== '' && !Number.isNaN(Number(trustProxyEnv))) {
+	app.set('trust proxy', Number(trustProxyEnv));
+} else if (trustProxyEnv) {
+	app.set('trust proxy', trustProxyEnv);
+} else {
+	app.set('trust proxy', 1);
+}
+
 const isDev = process.env.NODE_ENV !== 'production';
 
 const allowedOrigins = process.env.CORS_ORIGINS 

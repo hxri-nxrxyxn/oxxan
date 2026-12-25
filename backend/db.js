@@ -134,9 +134,61 @@ try {
 	// ignore
 }
 
+const LEGACY_SEED_IMAGE_UIDS = [
+	'img_banner_1_desktop',
+	'img_banner_1_mobile',
+	'img_banner_2_desktop',
+	'img_banner_2_mobile',
+	'img_cat_running',
+	'img_cat_training',
+	'img_cat_sneakers',
+	'img_cat_casual',
+	'img_cat_formal',
+	'img_cat_sandals',
+	'img_cat_boots',
+	'img_cat_kids'
+];
+const LEGACY_SEED_CATEGORY_IDS = ['running', 'training', 'sneakers', 'casual', 'formal', 'sandals', 'boots', 'kids'];
+
+function removeLegacySeedData() {
+	const imagePlaceholders = LEGACY_SEED_IMAGE_UIDS.map(() => '?').join(',');
+	const categoryPlaceholders = LEGACY_SEED_CATEGORY_IDS.map(() => '?').join(',');
+
+	db.transaction(() => {
+		db.prepare(`DELETE FROM banners WHERE desktopImageId IN (${imagePlaceholders}) OR mobileImageId IN (${imagePlaceholders})`).run(
+			...LEGACY_SEED_IMAGE_UIDS,
+			...LEGACY_SEED_IMAGE_UIDS
+		);
+		db.prepare(`DELETE FROM layout_tile_categories WHERE categoryId IN (${categoryPlaceholders})`).run(...LEGACY_SEED_CATEGORY_IDS);
+		db.prepare(`
+			DELETE FROM categories
+			WHERE id IN (${categoryPlaceholders})
+			  AND imageId IN (${imagePlaceholders})
+			  AND id NOT IN (SELECT DISTINCT categoryId FROM products)
+		`).run(...LEGACY_SEED_CATEGORY_IDS, ...LEGACY_SEED_IMAGE_UIDS);
+		db.prepare(`
+			UPDATE layout_tiles
+			SET title = 'Tile ' || id, imageId = NULL
+			WHERE imageId IN (${imagePlaceholders})
+		`).run(...LEGACY_SEED_IMAGE_UIDS);
+		db.prepare(`
+			DELETE FROM images
+			WHERE uid IN (${imagePlaceholders})
+			  AND uid NOT IN (SELECT imageId FROM products WHERE imageId IS NOT NULL)
+			  AND uid NOT IN (SELECT imageId FROM product_gallery)
+			  AND uid NOT IN (SELECT imageId FROM categories)
+			  AND uid NOT IN (SELECT imageId FROM layout_tiles WHERE imageId IS NOT NULL)
+			  AND uid NOT IN (SELECT desktopImageId FROM banners)
+			  AND uid NOT IN (SELECT mobileImageId FROM banners WHERE mobileImageId IS NOT NULL)
+		`).run(...LEGACY_SEED_IMAGE_UIDS);
+	})();
+}
+
 // Ensure the 18 layout tile slots exist; banners, categories, and images
 // are managed entirely from the admin app/backend.
 function seedData() {
+	removeLegacySeedData();
+
 	const tileCount = db.prepare('SELECT COUNT(*) as count FROM layout_tiles').get();
 	if (tileCount.count < 18) {
 		const insertTile = db.prepare('INSERT OR IGNORE INTO layout_tiles (id, title, imageId) VALUES (?, ?, NULL)');

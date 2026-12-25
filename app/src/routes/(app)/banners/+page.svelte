@@ -50,7 +50,7 @@
 		try {
 			return JSON.parse(text);
 		} catch {
-			return {};
+			throw new Error(`Expected JSON response from backend (got HTTP ${res.status})`);
 		}
 	}
 
