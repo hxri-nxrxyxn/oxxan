@@ -193,7 +193,16 @@ function removeLegacySeedData() {
 			...LEGACY_SEED_IMAGE_UIDS,
 			...LEGACY_SEED_IMAGE_UIDS
 		);
-		db.prepare(`DELETE FROM layout_tile_categories WHERE categoryId IN (${categoryPlaceholders})`).run(...LEGACY_SEED_CATEGORY_IDS);
+		// Only remove tile links for categories that are truly legacy seed rows (never user-created categories with the same slug!)
+		db.prepare(`
+			DELETE FROM layout_tile_categories
+			WHERE categoryId IN (
+				SELECT id FROM categories
+				WHERE id IN (${categoryPlaceholders})
+				  AND imageId IN (${imagePlaceholders})
+				  AND id NOT IN (SELECT DISTINCT categoryId FROM products)
+			)
+		`).run(...LEGACY_SEED_CATEGORY_IDS, ...LEGACY_SEED_IMAGE_UIDS);
 		db.prepare(`
 			DELETE FROM categories
 			WHERE id IN (${categoryPlaceholders})

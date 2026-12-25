@@ -1211,14 +1211,17 @@ app.get('/api/admin/tiles', (req, res) => {
 app.put('/api/admin/tiles/:id', (req, res) => {
 	try {
 		const { title, imageId, categoryIds } = req.body;
-		db.prepare('UPDATE layout_tiles SET title = ?, imageId = ? WHERE id = ?').run(
-			title, imageId || null, req.params.id
-		);
-		db.prepare('DELETE FROM layout_tile_categories WHERE tileId = ?').run(req.params.id);
-		const insertCat = db.prepare('INSERT INTO layout_tile_categories (tileId, categoryId) VALUES (?, ?)');
-		for (const catId of categoryIds || []) {
-			insertCat.run(req.params.id, catId);
-		}
+		const tx = db.transaction(() => {
+			db.prepare('UPDATE layout_tiles SET title = ?, imageId = ? WHERE id = ?').run(
+				title, imageId || null, req.params.id
+			);
+			db.prepare('DELETE FROM layout_tile_categories WHERE tileId = ?').run(req.params.id);
+			const insertCat = db.prepare('INSERT INTO layout_tile_categories (tileId, categoryId) VALUES (?, ?)');
+			for (const catId of categoryIds || []) {
+				insertCat.run(req.params.id, catId);
+			}
+		});
+		tx();
 		relocateImage(imageId, safeFolder(`tile-${req.params.id}`), 'example');
 		
 		cleanOrphanImages();
