@@ -72,26 +72,26 @@
 		isSubmitting = true;
 
 		const orderPayload = {
-			customerName,
-			email,
-			phone,
+			customerName: customerName.trim(),
+			email: email.trim(),
+			phone: phone.trim(),
 			address: `${address} ${apt}`.trim(),
-			city,
+			city: city.trim(),
 			state: userState,
 			pin: pin.trim(),
-			total: cart.total,
-			items: cart.items
+			items: cart.items.map((item) => ({
+				id: item.id,
+				quantity: item.quantity,
+				...(item.size ? { size: item.size } : {})
+			}))
 		};
 
 		try {
+			// Server validates stock/sizes, computes exact price from DB, and creates Razorpay order
 			const createOrderRes = await fetch(`${API_BASE}/create-order`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					amount: amountPaise,
-					currency: 'INR',
-					receipt: `oxxan_${Date.now()}`
-				})
+				body: JSON.stringify(orderPayload)
 			});
 
 			const razorpayOrder = await createOrderRes.json();
@@ -141,19 +141,8 @@
 							throw new Error(verifyData.error || 'Payment verification failed.');
 						}
 
-						const res = await fetch(`${API_BASE}/orders`, {
-							method: 'POST',
-							headers: { 'Content-Type': 'application/json' },
-							body: JSON.stringify(orderPayload)
-						});
-
-						if (!res.ok) {
-							const errorData = await res.json();
-							throw new Error(errorData.error || 'Order failed to process');
-						}
-
 						cart.clear();
-						goto('/success');
+						goto(verifyData.orderId ? `/success?orderId=${encodeURIComponent(verifyData.orderId)}` : '/success');
 					} catch (error: unknown) {
 						if (error instanceof Error) {
 							toast.show(error.message || 'Payment verification failed. Please contact support.');

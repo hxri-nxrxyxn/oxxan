@@ -1,5 +1,12 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
+
+	let orderId = $state<string | null>(null);
+
+	onMount(() => {
+		orderId = new URLSearchParams(window.location.search).get('orderId');
+	});
 </script>
 
 <svelte:head>
@@ -21,7 +28,7 @@
 		<div class="success__details">
 			<div class="success__detail-row">
 				<span class="success__detail-label">Order Number</span>
-				<strong class="success__detail-value">#OXX-{Math.floor(100000 + Math.random() * 900000)}</strong>
+				<strong class="success__detail-value">{orderId ? `#${orderId}` : 'Confirmed'}</strong>
 			</div>
 			<div class="success__detail-row">
 				<span class="success__detail-label">Estimated Delivery</span>

@@ -92,6 +92,52 @@ app.use(cors({
 	},
 	credentials: true
 }));
+// Razorpay webhook MUST receive the raw JSON body before express.json() parses it
+app.post('/api/razorpay-webhook', express.raw({ type: 'application/json' }), (req, res) => {
+	try {
+		const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+		if (!webhookSecret) {
+			return res.status(500).json({ error: 'Razorpay webhook secret is not configured' });
+		}
+
+		const signature = req.headers['x-razorpay-signature'];
+		if (!signature || !Buffer.isBuffer(req.body)) {
+			return res.status(400).json({ error: 'Missing webhook signature or raw body' });
+		}
+
+		const expectedSignature = crypto
+			.createHmac('sha256', webhookSecret)
+			.update(req.body)
+			.digest('hex');
+
+		const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+		const receivedBuf = Buffer.from(String(signature), 'utf8');
+
+		if (expectedBuf.length !== receivedBuf.length || !crypto.timingSafeEqual(expectedBuf, receivedBuf)) {
+			return res.status(400).json({ error: 'Invalid webhook signature' });
+		}
+
+		const payload = JSON.parse(req.body.toString('utf8'));
+		const event = payload?.event;
+
+		if (event === 'payment.captured' || event === 'order.paid') {
+			const paymentEntity = payload?.payload?.payment?.entity;
+			const orderEntity = payload?.payload?.order?.entity;
+			const razorpayOrderId = paymentEntity?.order_id || orderEntity?.id;
+			const razorpayPaymentId = paymentEntity?.id || null;
+
+			if (razorpayOrderId) {
+				const result = fulfillPaidOrder({ razorpayOrderId, razorpayPaymentId });
+				return res.json({ received: true, fulfilled: Boolean(result), orderId: result?.id ?? null });
+			}
+		}
+
+		return res.json({ received: true });
+	} catch (err) {
+		return res.status(500).json({ error: err?.message || 'Webhook processing failed' });
+	}
+});
+
 app.use(express.json());
 
 const apiLimiter = rateLimit({
@@ -419,7 +465,22 @@ app.get('/api/products/:id', (req, res) => {
 	}
 });
 
-// --- Razorpay Payment Endpoints ---
+// --- Razorpay Payment Helpers & Endpoints ---
+
+const checkoutOrderSchema = z.object({
+	customerName: z.string().min(1),
+	email: z.string().email(),
+	phone: z.string().min(10),
+	address: z.string().min(1),
+	city: z.string().min(1),
+	state: z.string().min(1),
+	pin: z.string().regex(/^\d{6}$/, 'PIN code must be 6 digits'),
+	items: z.array(z.object({
+		id: z.string().min(1),
+		quantity: z.number().int().min(1),
+		size: z.string().optional()
+	})).min(1)
+});
 
 function getRazorpayClient() {
 	const keyId = process.env.RAZORPAY_KEY_ID;
@@ -433,13 +494,164 @@ function getRazorpayClient() {
 	});
 }
 
+function verifyRazorpaySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature) {
+	const keySecret = process.env.RAZORPAY_KEY_SECRET;
+	if (!keySecret) {
+		throw Object.assign(new Error('Razorpay secret is not configured on the server'), { statusCode: 500 });
+	}
+	const expectedSignature = crypto
+		.createHmac('sha256', keySecret)
+		.update(`${razorpayOrderId}|${razorpayPaymentId}`)
+		.digest('hex');
+
+	const expectedBuf = Buffer.from(expectedSignature, 'utf8');
+	const receivedBuf = Buffer.from(String(razorpaySignature), 'utf8');
+
+	return expectedBuf.length === receivedBuf.length && crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+// Validates products, sizes, stock, and computes authoritative server-side totals from SQLite
+function validateAndPriceItems(items) {
+	const getProduct = db.prepare('SELECT id, title, stock, salePrice FROM products WHERE id = ?');
+	const getSizeStock = db.prepare('SELECT stock FROM product_sizes WHERE productId = ? AND size = ?');
+	const hasSizes = db.prepare('SELECT COUNT(*) as count FROM product_sizes WHERE productId = ?');
+
+	// Aggregate quantities per (productId, size) so duplicate cart entries can't bypass stock checks
+	const grouped = new Map();
+	for (const item of items) {
+		const sizeKey = item.size ? String(item.size).trim() : '';
+		const key = `${item.id}::${sizeKey}`;
+		grouped.set(key, (grouped.get(key) || 0) + item.quantity);
+	}
+
+	const pricedItems = [];
+	let totalRupees = 0;
+
+	for (const [key, quantity] of grouped.entries()) {
+		const sepIdx = key.indexOf('::');
+		const productId = key.slice(0, sepIdx);
+		const size = key.slice(sepIdx + 2) || undefined;
+
+		const product = getProduct.get(productId);
+		if (!product) {
+			return { error: `Product not found: ${productId}`, status: 400 };
+		}
+
+		const sizeCount = hasSizes.get(productId).count;
+		if (sizeCount > 0) {
+			if (!size) {
+				return { error: `Please select a size for ${product.title}`, status: 400 };
+			}
+			const sizeRow = getSizeStock.get(productId, size);
+			if (!sizeRow) {
+				return { error: `Size ${size} is not available for ${product.title}`, status: 400 };
+			}
+			if (sizeRow.stock < quantity) {
+				return { error: `Insufficient stock for ${product.title} (size ${size}, only ${sizeRow.stock} left)`, status: 400 };
+			}
+		} else if (product.stock < quantity) {
+			return { error: `Insufficient stock for ${product.title} (only ${product.stock} left)`, status: 400 };
+		}
+
+		const unitPrice = Number(product.salePrice);
+		totalRupees += unitPrice * quantity;
+		pricedItems.push({
+			id: product.id,
+			title: product.title,
+			price: unitPrice,
+			quantity,
+			size: size || null
+		});
+	}
+
+	const amountPaise = Math.round(totalRupees * 100);
+	if (!Number.isInteger(amountPaise) || amountPaise < 100) {
+		return { error: 'Order total must be at least ₹1.00 (100 paise)', status: 400 };
+	}
+
+	return { pricedItems, totalRupees: Number(totalRupees.toFixed(2)), amountPaise };
+}
+
+// Idempotent order fulfillment used by BOTH /api/verify-payment and /api/razorpay-webhook
+function fulfillPaidOrder({ razorpayOrderId, razorpayPaymentId }) {
+	const existing = db.prepare('SELECT id FROM orders WHERE razorpayOrderId = ?').get(razorpayOrderId);
+	if (existing) {
+		return { id: existing.id, alreadyFulfilled: true };
+	}
+
+	const pending = db.prepare('SELECT payload, amountPaise FROM pending_payments WHERE razorpayOrderId = ?').get(razorpayOrderId);
+	if (!pending) {
+		return null;
+	}
+
+	const orderData = JSON.parse(pending.payload);
+
+	const insertOrder = db.prepare(`
+		INSERT INTO orders (customerName, email, phone, address, city, state, pin, total, status, razorpayOrderId, razorpayPaymentId, paymentStatus)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, 'paid')
+	`);
+	const insertItem = db.prepare(`
+		INSERT INTO order_items (orderId, productId, productName, quantity, price, size)
+		VALUES (?, ?, ?, ?, ?, ?)
+	`);
+	const updateStock = db.prepare(`
+		UPDATE products
+		SET stock = MAX(0, stock - ?), sold = sold + ?
+		WHERE id = ?
+	`);
+	const updateSizeStock = db.prepare(`
+		UPDATE product_sizes
+		SET stock = MAX(0, stock - ?)
+		WHERE productId = ? AND size = ?
+	`);
+	const deletePending = db.prepare('DELETE FROM pending_payments WHERE razorpayOrderId = ?');
+
+	const tx = db.transaction(() => {
+		const checkAgain = db.prepare('SELECT id FROM orders WHERE razorpayOrderId = ?').get(razorpayOrderId);
+		if (checkAgain) {
+			return { id: checkAgain.id, alreadyFulfilled: true };
+		}
+
+		const result = insertOrder.run(
+			orderData.customerName,
+			orderData.email,
+			orderData.phone,
+			orderData.address,
+			orderData.city,
+			orderData.state,
+			orderData.pin,
+			orderData.total,
+			razorpayOrderId,
+			razorpayPaymentId || null
+		);
+		const orderId = Number(result.lastInsertRowid);
+
+		for (const item of orderData.items) {
+			updateStock.run(item.quantity, item.quantity, item.id);
+			if (item.size) {
+				updateSizeStock.run(item.quantity, item.id, item.size);
+			}
+			insertItem.run(orderId, item.id, item.title, item.quantity, item.price, item.size || null);
+		}
+
+		deletePending.run(razorpayOrderId);
+		return { id: orderId, alreadyFulfilled: false };
+	});
+
+	return tx();
+}
+
 app.post('/api/create-order', async (req, res) => {
 	try {
-		const { amount, currency = 'INR', receipt } = req.body ?? {};
-		const amountPaise = Number(amount);
+		const parsed = checkoutOrderSchema.safeParse(req.body);
+		if (!parsed.success) {
+			return res.status(400).json({ error: 'Invalid checkout details', details: parsed.error.issues });
+		}
 
-		if (!Number.isInteger(amountPaise) || amountPaise < 100) {
-			return res.status(400).json({ error: 'Amount must be an integer of at least 100 paise' });
+		const { customerName, email, phone, address, city, state, pin, items } = parsed.data;
+		const pricing = validateAndPriceItems(items);
+		if (pricing.error) {
+			return res.status(pricing.status).json({ error: pricing.error });
 		}
 
 		const razorpay = getRazorpayClient();
@@ -448,10 +660,30 @@ app.post('/api/create-order', async (req, res) => {
 		}
 
 		const order = await razorpay.orders.create({
-			amount: amountPaise,
-			currency: String(currency || 'INR').toUpperCase(),
-			receipt: receipt ? String(receipt).slice(0, 40) : `rcpt_${Date.now()}`
+			amount: pricing.amountPaise,
+			currency: 'INR',
+			receipt: `oxxan_${Date.now()}`.slice(0, 40)
 		});
+
+		const pendingPayload = {
+			customerName: customerName.trim(),
+			email: email.trim(),
+			phone: phone.trim(),
+			address: address.trim(),
+			city: city.trim(),
+			state: state.trim(),
+			pin: pin.trim(),
+			total: pricing.totalRupees,
+			items: pricing.pricedItems
+		};
+
+		// Prune stale unpaid checkouts older than 24 hours
+		db.prepare("DELETE FROM pending_payments WHERE createdAt < datetime('now', '-1 day')").run();
+		db.prepare('INSERT INTO pending_payments (razorpayOrderId, payload, amountPaise) VALUES (?, ?, ?)').run(
+			order.id,
+			JSON.stringify(pendingPayload),
+			pricing.amountPaise
+		);
 
 		return res.json({
 			order_id: order.id,
@@ -480,26 +712,7 @@ app.post('/api/verify-payment', (req, res) => {
 			});
 		}
 
-		const keySecret = process.env.RAZORPAY_KEY_SECRET;
-		if (!keySecret) {
-			return res.status(500).json({
-				verified: false,
-				error: 'Razorpay secret is not configured on the server'
-			});
-		}
-
-		const expectedSignature = crypto
-			.createHmac('sha256', keySecret)
-			.update(`${razorpay_order_id}|${razorpay_payment_id}`)
-			.digest('hex');
-
-		const expectedBuf = Buffer.from(expectedSignature, 'utf8');
-		const receivedBuf = Buffer.from(String(razorpay_signature), 'utf8');
-
-		const isValid =
-			expectedBuf.length === receivedBuf.length &&
-			crypto.timingSafeEqual(expectedBuf, receivedBuf);
-
+		const isValid = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
 		if (!isValid) {
 			return res.status(400).json({
 				verified: false,
@@ -507,117 +720,56 @@ app.post('/api/verify-payment', (req, res) => {
 			});
 		}
 
+		const fulfilled = fulfillPaidOrder({
+			razorpayOrderId: razorpay_order_id,
+			razorpayPaymentId: razorpay_payment_id
+		});
+		if (!fulfilled) {
+			return res.status(404).json({
+				verified: false,
+				error: 'Pending order not found for this payment'
+			});
+		}
+
 		return res.json({
 			verified: true,
-			message: 'Payment verified successfully',
+			message: 'Payment verified and order confirmed',
 			order_id: razorpay_order_id,
-			payment_id: razorpay_payment_id
+			payment_id: razorpay_payment_id,
+			orderId: fulfilled.id
 		});
 	} catch (err) {
-		return res.status(500).json({
+		return res.status(err?.statusCode || 500).json({
 			verified: false,
 			error: err?.message || 'Payment verification failed'
 		});
 	}
 });
 
+// Direct order creation now requires a valid verified Razorpay payment
 app.post('/api/orders', (req, res) => {
 	try {
-		const orderSchema = z.object({
-			customerName: z.string().min(1),
-			email: z.string().email(),
-			phone: z.string().min(10),
-			address: z.string().min(1),
-			city: z.string().min(1),
-			state: z.string().min(1),
-			pin: z.string().min(1),
-			total: z.number().min(0),
-			items: z.array(z.object({
-				id: z.string(),
-				quantity: z.number().int().min(1),
-				price: z.number().min(0).optional(),
-				size: z.string().optional()
-			})).min(1)
-		});
-
-		const parsed = orderSchema.safeParse(req.body);
-		if (!parsed.success) {
-			return res.status(400).json({ error: 'Invalid request data', details: parsed.error.issues });
-		}
-		const { customerName, email, phone, address, city, state, pin, total, items } = parsed.data;
-		
-		const insertOrder = db.prepare(`
-			INSERT INTO orders (customerName, email, phone, address, city, state, pin, total, status)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'new')
-		`);
-		
-		const insertItem = db.prepare(`
-			INSERT INTO order_items (orderId, productId, productName, quantity, price, size)
-			VALUES (?, ?, ?, ?, ?, ?)
-		`);
-	
-		const getStock = db.prepare(`
-			SELECT id, title, stock, salePrice FROM products WHERE id = ?
-		`);
-		const getSizeStock = db.prepare('SELECT stock FROM product_sizes WHERE productId = ? AND size = ?');
-		const hasSizes = db.prepare('SELECT COUNT(*) as count FROM product_sizes WHERE productId = ?');
-
-		const updateStock = db.prepare(`
-			UPDATE products 
-			SET stock = MAX(0, stock - ?), sold = sold + ? 
-			WHERE id = ?
-		`);
-		const updateSizeStock = db.prepare(`
-			UPDATE product_sizes
-			SET stock = MAX(0, stock - ?)
-			WHERE productId = ? AND size = ?
-		`);
-
-		const productsMeta = {};
-		for (const item of items) {
-			const product = getStock.get(item.id);
-			if (!product) {
-				return res.status(400).json({ error: `Product not found: ${item.id}` });
-			}
-
-			const sizeCount = hasSizes.get(item.id).count;
-			if (sizeCount > 0) {
-				if (!item.size) {
-					return res.status(400).json({ error: `Please select a size for ${product.title}` });
-				}
-				const sizeRow = getSizeStock.get(item.id, item.size);
-				if (!sizeRow) {
-					return res.status(400).json({ error: `Size ${item.size} is not available for ${product.title}` });
-				}
-				if (sizeRow.stock < item.quantity) {
-					return res.status(400).json({ error: `Insufficient stock for ${product.title} (size ${item.size}, only ${sizeRow.stock} left)` });
-				}
-			} else if (product.stock < item.quantity) {
-				return res.status(400).json({ error: `Insufficient stock for ${product.title} (only ${product.stock} left)` });
-			}
-			productsMeta[item.id] = { title: product.title, price: product.salePrice };
+		const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
+		if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+			return res.status(402).json({ error: 'Verified Razorpay payment is required to place an order' });
 		}
 
-		const transaction = db.transaction(() => {
-			const result = insertOrder.run(customerName, email, phone, address, city, state, pin, total);
-			const orderId = result.lastInsertRowid;
-		
-			// Deduct stock for each item and log order items
-			for (const item of items) {
-				updateStock.run(item.quantity, item.quantity, item.id);
-				if (item.size) {
-					updateSizeStock.run(item.quantity, item.id, item.size);
-				}
-				insertItem.run(orderId, item.id, productsMeta[item.id].title, item.quantity, productsMeta[item.id].price, item.size || null);
-			}
-		
-			return orderId;
-		});
+		const isValid = verifyRazorpaySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature);
+		if (!isValid) {
+			return res.status(400).json({ error: 'Invalid payment signature' });
+		}
 
-		const orderId = transaction();
-		res.json({ id: orderId, message: 'Order created successfully' });
+		const fulfilled = fulfillPaidOrder({
+			razorpayOrderId: razorpay_order_id,
+			razorpayPaymentId: razorpay_payment_id
+		});
+		if (!fulfilled) {
+			return res.status(404).json({ error: 'Pending order not found for this payment' });
+		}
+
+		return res.json({ id: fulfilled.id, message: 'Order created successfully' });
 	} catch (err) {
-		res.status(500).json({ error: err.message });
+		return res.status(err?.statusCode || 500).json({ error: err?.message || 'Failed to finalize order' });
 	}
 });
 

@@ -122,6 +122,12 @@ db.exec(`
 		FOREIGN KEY(desktopImageId) REFERENCES images(uid),
 		FOREIGN KEY(mobileImageId) REFERENCES images(uid)
 	);
+	CREATE TABLE IF NOT EXISTS pending_payments (
+		razorpayOrderId TEXT PRIMARY KEY,
+		payload TEXT NOT NULL,
+		amountPaise INTEGER NOT NULL,
+		createdAt DATETIME DEFAULT CURRENT_TIMESTAMP
+	);
 `);
 
 // Safe migration for existing DBs that predate shoe sizes
@@ -130,6 +136,23 @@ try {
 	if (!cols.some((c) => c.name === 'size')) {
 		db.exec('ALTER TABLE order_items ADD COLUMN size TEXT');
 	}
+} catch (err) {
+	// ignore
+}
+
+// Safe migrations for existing DBs that predate Razorpay payment tracking
+try {
+	const orderCols = db.prepare("PRAGMA table_info(orders)").all();
+	if (!orderCols.some((c) => c.name === 'razorpayOrderId')) {
+		db.exec('ALTER TABLE orders ADD COLUMN razorpayOrderId TEXT');
+	}
+	if (!orderCols.some((c) => c.name === 'razorpayPaymentId')) {
+		db.exec('ALTER TABLE orders ADD COLUMN razorpayPaymentId TEXT');
+	}
+	if (!orderCols.some((c) => c.name === 'paymentStatus')) {
+		db.exec("ALTER TABLE orders ADD COLUMN paymentStatus TEXT DEFAULT 'paid'");
+	}
+	db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_razorpay_order_id ON orders(razorpayOrderId) WHERE razorpayOrderId IS NOT NULL');
 } catch (err) {
 	// ignore
 }
