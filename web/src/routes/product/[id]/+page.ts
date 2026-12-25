@@ -2,6 +2,9 @@ import { error } from '@sveltejs/kit';
 import { getProduct, getProducts } from '$lib/data';
 import type { PageLoad } from './$types';
 
+export const prerender = false;
+export const ssr = false;
+
 export const load: PageLoad = async ({ params, fetch }) => {
 	const product = await getProduct(params.id, fetch);
 

@@ -1,6 +1,6 @@
 import { getCategories, getProducts } from '$lib/data';
 
-export const prerender = true;
+export const prerender = false;
 
 export async function GET({ fetch }) {
 	const siteUrl = 'https://oxxansports.com';
