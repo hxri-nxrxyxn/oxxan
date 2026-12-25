@@ -201,15 +201,31 @@ function moveFileSync(src, dest) {
 	}
 }
 
-// Moves an image (highres + thumb) into targetDir naming it <base>.webp /
-// <base>-thumb.webp, then rewrites its stored URLs. No-op if already in place.
+// Safely deletes an uploaded image file from disk only if no DB record still references its URL
+function safeUnlinkUploadedFile(url) {
+	if (!url || !url.startsWith('/assets/uploads/')) return;
+	const stillReferenced = db.prepare(
+		'SELECT COUNT(*) as count FROM images WHERE high_res_url = ? OR thumb_url = ?'
+	).get(url, url).count;
+	if (stillReferenced > 0) return;
+
+	const diskPath = path.join(WEB_STATIC, url);
+	if (fs.existsSync(diskPath)) {
+		try { fs.unlinkSync(diskPath); } catch (e) {}
+	}
+}
+
+// Moves an image (highres + thumb) into targetDir using a unique filename based
+// on <base>-<uid>.webp so replacing an entity's image never overwrites an old
+// file path or collides with another image row / browser cache.
 function relocateImage(uid, targetDir, base) {
 	if (!uid) return;
 	const img = db.prepare('SELECT uid, high_res_url, thumb_url, alt_text, type FROM images WHERE uid = ?').get(uid);
 	if (!img) return;
 
-	const highName = `${base}.webp`;
-	const thumbName = `${base}-thumb.webp`;
+	const uniqueBase = base && base !== uid ? `${base}-${uid}` : uid;
+	const highName = `${uniqueBase}.webp`;
+	const thumbName = `${uniqueBase}-thumb.webp`;
 	const highTarget = path.join(UPLOADS_ROOT, targetDir, highName);
 	const thumbTarget = path.join(UPLOADS_ROOT, targetDir, thumbName);
 
@@ -223,11 +239,8 @@ function relocateImage(uid, targetDir, base) {
 	}
 }
 
-// Rewrites every image URL whose path starts with oldPrefix to start with newPrefix.
-// Used after a folder rename so DB paths follow the moved files.
-
 // Deletes any image records (and their files) that are no longer referenced by
-// any products, categories, or layout tiles, unless they were uploaded in the last hour.
+// any products, categories, tiles, or banners, unless staged in the last hour.
 function cleanOrphanImages() {
 	try {
 		const orphans = db.prepare(`
@@ -250,8 +263,7 @@ function cleanOrphanImages() {
 		const delStmt = db.prepare('DELETE FROM images WHERE uid = ?');
 		
 		for (const img of orphans) {
-			const highresDisk = path.join(__dirname, '../web/static', img.high_res_url);
-			const thumbDisk = path.join(__dirname, '../web/static', img.thumb_url);
+			const highresDisk = path.join(WEB_STATIC, img.high_res_url);
 			
 			// Only protect recent staging uploads (e.g. < 1 hr) that may be part of an in-progress form
 			if (img.high_res_url.includes('/_staging/') && fs.existsSync(highresDisk)) {
@@ -260,16 +272,10 @@ function cleanOrphanImages() {
 				if (ageHours < 1) continue; 
 			}
 
-			// Delete uploaded files from filesystem (protect static repo assets in /assets/types/)
-			if (img.high_res_url.startsWith('/assets/uploads/') && fs.existsSync(highresDisk)) {
-				try { fs.unlinkSync(highresDisk); } catch (e) {}
-			}
-			if (img.thumb_url && img.thumb_url.startsWith('/assets/uploads/') && fs.existsSync(thumbDisk)) {
-				try { fs.unlinkSync(thumbDisk); } catch (e) {}
-			}
-			
-			// Execute delete after disk cleanup
+			// Delete DB row FIRST so safeUnlinkUploadedFile accurately checks remaining references
 			delStmt.run(img.uid);
+			safeUnlinkUploadedFile(img.high_res_url);
+			safeUnlinkUploadedFile(img.thumb_url);
 		}
 	} catch (e) {
 		console.error('Orphan image cleanup failed:', e);
@@ -1198,18 +1204,8 @@ app.delete('/api/admin/banners/:id', (req, res) => {
 				const img = db.prepare('SELECT uid, high_res_url, thumb_url FROM images WHERE uid = ?').get(uid);
 				if (img) {
 					db.prepare('DELETE FROM images WHERE uid = ?').run(uid);
-					if (img.high_res_url.startsWith('/assets/uploads/')) {
-						const highresDisk = path.join(__dirname, '../web/static', img.high_res_url);
-						if (fs.existsSync(highresDisk)) {
-							try { fs.unlinkSync(highresDisk); } catch (e) {}
-						}
-					}
-					if (img.thumb_url && img.thumb_url.startsWith('/assets/uploads/')) {
-						const thumbDisk = path.join(__dirname, '../web/static', img.thumb_url);
-						if (fs.existsSync(thumbDisk)) {
-							try { fs.unlinkSync(thumbDisk); } catch (e) {}
-						}
-					}
+					safeUnlinkUploadedFile(img.high_res_url);
+					safeUnlinkUploadedFile(img.thumb_url);
 				}
 			}
 		}
@@ -1436,6 +1432,30 @@ app.post('/api/admin/products', (req, res) => {
 	}
 });
 
+app.delete('/api/admin/products/:id', (req, res) => {
+	try {
+		const id = req.params.id;
+		const existing = db.prepare('SELECT id FROM products WHERE id = ?').get(id);
+		if (!existing) {
+			return res.status(404).json({ error: 'Product not found' });
+		}
+
+		const tx = db.transaction(() => {
+			db.prepare('DELETE FROM product_gallery WHERE productId = ?').run(id);
+			db.prepare('DELETE FROM product_sizes WHERE productId = ?').run(id);
+			db.prepare('DELETE FROM products WHERE id = ?').run(id);
+		});
+		tx();
+
+		cleanOrphanImages();
+		removeEmptyDirectories(UPLOADS_ROOT);
+
+		res.json({ message: 'Product deleted successfully' });
+	} catch (err) {
+		res.status(500).json({ error: err.message });
+	}
+});
+
 app.get('/api/admin/images', (req, res) => {
 	try {
 		const images = db.prepare('SELECT uid, high_res_url, thumb_url, alt_text, type FROM images ORDER BY uid DESC').all();
@@ -1509,11 +1529,8 @@ app.delete('/api/admin/images/:uid', (req, res) => {
 
 		db.prepare('DELETE FROM images WHERE uid = ?').run(uid);
 
-		const highresDisk = path.join(__dirname, '../web/static', img.high_res_url);
-		const thumbDisk = path.join(__dirname, '../web/static', img.thumb_url);
-
-		if (fs.existsSync(highresDisk)) fs.unlinkSync(highresDisk);
-		if (fs.existsSync(thumbDisk)) fs.unlinkSync(thumbDisk);
+		safeUnlinkUploadedFile(img.high_res_url);
+		safeUnlinkUploadedFile(img.thumb_url);
 
 		res.json({ message: 'Image deleted' });
 	} catch (err) {

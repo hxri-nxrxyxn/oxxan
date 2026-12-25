@@ -8,12 +8,14 @@
 	import { Label } from "$lib/components/ui/label";
 	import { Textarea } from "$lib/components/ui/textarea";
 	import * as Dialog from "$lib/components/ui/dialog";
+	import * as AlertDialog from "$lib/components/ui/alert-dialog";
 	import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 	import { toast } from "svelte-sonner";
 	import PageHeading from "$lib/components/page-heading.svelte";
 	import PlusIcon from "@lucide/svelte/icons/plus";
 	import SearchIcon from "@lucide/svelte/icons/search";
 	import PencilIcon from "@lucide/svelte/icons/pencil";
+	import TrashIcon from "@lucide/svelte/icons/trash";
 	import CameraIcon from "@lucide/svelte/icons/camera";
 	import UploadCloudIcon from "@lucide/svelte/icons/upload-cloud";
 	import LoaderCircleIcon from "@lucide/svelte/icons/loader-circle";
@@ -61,6 +63,8 @@
 	// upload / edit form state
 	let editingId: string | null = $state(null);
 	let submitting = $state(false);
+	let deleting = $state(false);
+	let confirmDeleteOpen = $state(false);
 	let lastPublishedId: string | null = $state(null);
 	let pName = $state("");
 	let pSubtitle = $state("");
@@ -257,17 +261,45 @@
 				toast.success(`"${pName}" ${editingId ? 'updated' : 'published'}`);
 				// Reload UI cleanly
 				window.dispatchEvent(new Event('reload-store'));
+				await loadData();
+				open = false;
+				reset();
+				query = "";
+				filterCat = "All";
 			} else {
-				throw new Error("Failed to save product");
+				const errData = await res.json().catch(() => ({}));
+				throw new Error(errData.error || "Failed to save product");
 			}
 		} catch (e: unknown) {
 			toast.error(e instanceof Error ? e.message : String(e));
 		} finally {
 			submitting = false;
+		}
+	}
+
+	async function handleDeleteProduct() {
+		if (!editingId || deleting) return;
+		const idToDelete = editingId;
+		const deletedName = pName;
+		deleting = true;
+		try {
+			const res = await apiFetch(`${API_BASE}/admin/products/${idToDelete}`, {
+				method: 'DELETE'
+			});
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok) {
+				throw new Error(data.error || "Failed to delete product");
+			}
+			toast.success(`"${deletedName || idToDelete}" deleted`);
+			confirmDeleteOpen = false;
 			open = false;
 			reset();
-			query = "";
-			filterCat = "All";
+			window.dispatchEvent(new Event('reload-store'));
+			await loadData();
+		} catch (e: unknown) {
+			toast.error(e instanceof Error ? e.message : String(e));
+		} finally {
+			deleting = false;
 		}
 	}
 </script>
@@ -546,16 +578,47 @@
 			</div>
 		</div>
 
-		<Dialog.Footer>
-			<Button variant="outline" onclick={() => (open = false)} disabled={submitting}>Cancel</Button>
-			<Button onclick={submit} disabled={submitting}>
-				{#if submitting}
-					<LoaderCircleIcon class="animate-spin" data-icon="inline-start" />
-					{editingId ? "Saving…" : "Publishing…"}
-				{:else}
-					<UploadCloudIcon data-icon="inline-start" /> {editingId ? "Save changes" : "Publish"}
+		<Dialog.Footer class="flex flex-wrap items-center justify-between gap-2 sm:justify-between">
+			<div>
+				{#if editingId}
+					<Button
+						type="button"
+						variant="destructive"
+						onclick={() => (confirmDeleteOpen = true)}
+						disabled={submitting || deleting}
+					>
+						<TrashIcon data-icon="inline-start" /> Delete
+					</Button>
 				{/if}
-			</Button>
+			</div>
+			<div class="flex items-center gap-2">
+				<Button variant="outline" onclick={() => (open = false)} disabled={submitting || deleting}>Cancel</Button>
+				<Button onclick={submit} disabled={submitting || deleting}>
+					{#if submitting}
+						<LoaderCircleIcon class="animate-spin" data-icon="inline-start" />
+						{editingId ? "Saving…" : "Publishing…"}
+					{:else}
+						<UploadCloudIcon data-icon="inline-start" /> {editingId ? "Save changes" : "Publish"}
+					{/if}
+				</Button>
+			</div>
 		</Dialog.Footer>
 	</Dialog.Content>
 </Dialog.Root>
+
+<AlertDialog.Root bind:open={confirmDeleteOpen}>
+	<AlertDialog.Content>
+		<AlertDialog.Header>
+			<AlertDialog.Title>Delete product?</AlertDialog.Title>
+			<AlertDialog.Description>
+				Are you sure you want to permanently remove <span class="font-medium">{pName || editingId}</span>? This will also delete its unused images and cannot be undone.
+			</AlertDialog.Description>
+		</AlertDialog.Header>
+		<AlertDialog.Footer>
+			<AlertDialog.Cancel disabled={deleting} onclick={() => (confirmDeleteOpen = false)}>Cancel</AlertDialog.Cancel>
+			<AlertDialog.Action disabled={deleting} onclick={handleDeleteProduct}>
+				{deleting ? "Deleting…" : "Delete"}
+			</AlertDialog.Action>
+		</AlertDialog.Footer>
+	</AlertDialog.Content>
+</AlertDialog.Root>
