@@ -134,18 +134,8 @@ try {
 	// ignore
 }
 
-const SEED_CATEGORIES = [
-	['running', 'Running'],
-	['training', 'Training'],
-	['sneakers', 'Sneakers'],
-	['casual', 'Casual'],
-	['formal', 'Formal'],
-	['sandals', 'Sandals'],
-	['boots', 'Boots'],
-	['kids', 'Kids']
-];
-
-// Simple seeding function if tables are empty
+// Ensure the 18 layout tile slots exist; banners, categories, and images
+// are managed entirely from the admin app/backend.
 function seedData() {
 	const tileCount = db.prepare('SELECT COUNT(*) as count FROM layout_tiles').get();
 	if (tileCount.count < 18) {
@@ -154,40 +144,6 @@ function seedData() {
 			insertTile.run(i, `Tile ${i}`);
 		}
 	}
-
-	const bannerCount = db.prepare('SELECT COUNT(*) as count FROM banners').get();
-	if (bannerCount.count === 0) {
-		// Ensure default images exist in images table
-		const insertImg = db.prepare('INSERT OR IGNORE INTO images (uid, high_res_url, thumb_url, alt_text, type) VALUES (?, ?, ?, ?, ?)');
-		insertImg.run('img_banner_1_desktop', '/assets/types/banner-1.webp', '/assets/types/banner-1.webp', 'Run Beyond Limits', 'banner');
-		insertImg.run('img_banner_1_mobile', '/assets/types/mobile-banner-1.webp', '/assets/types/mobile-banner-1.webp', 'Run Beyond Limits Mobile', 'banner');
-		insertImg.run('img_banner_2_desktop', '/assets/types/banner-2.webp', '/assets/types/banner-2.webp', 'Built For Speed', 'banner');
-		insertImg.run('img_banner_2_mobile', '/assets/types/mobile-banner-2.webp', '/assets/types/mobile-banner-2.webp', 'Built For Speed Mobile', 'banner');
-
-		const insertBanner = db.prepare('INSERT INTO banners (title, desktopImageId, mobileImageId, linkUrl, displayOrder, isActive) VALUES (?, ?, ?, ?, ?, ?)');
-		insertBanner.run('Run Beyond Limits', 'img_banner_1_desktop', 'img_banner_1_mobile', '', 1, 1);
-		insertBanner.run('Built For Speed', 'img_banner_2_desktop', 'img_banner_2_mobile', '', 2, 1);
-	}
-
-	const catCount = db.prepare('SELECT COUNT(*) as count FROM categories').get();
-	if (catCount.count > 0) return; // DB already has catalog data
-
-	const insertImg = db.prepare('INSERT OR IGNORE INTO images (uid, high_res_url, thumb_url, alt_text, type) VALUES (?, ?, ?, ?, ?)');
-	const insertCat = db.prepare('INSERT OR IGNORE INTO categories (id, name, imageId) VALUES (?, ?, ?)');
-	const updateTile = db.prepare('UPDATE layout_tiles SET title = ?, imageId = ? WHERE id = ?');
-	const insertTileCat = db.prepare('INSERT OR IGNORE INTO layout_tile_categories (tileId, categoryId) VALUES (?, ?)');
-
-	SEED_CATEGORIES.forEach(([slug, name], index) => {
-		const imageUid = `img_cat_${slug}`;
-		const url = `/assets/types/categories/${slug}.svg`;
-		insertImg.run(imageUid, url, url, `${name} Shoes`, 'category');
-		insertCat.run(slug, name, imageUid);
-		const tileId = index + 1;
-		updateTile.run(name, imageUid, tileId);
-		insertTileCat.run(tileId, slug);
-	});
-
-	console.log('Database initialized with Oxxan Sports categories.');
 }
 
 seedData();

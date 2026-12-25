@@ -4,36 +4,11 @@
 	import { imageUrl } from '$lib/config';
 	import type { BannerItem } from '$lib/types';
 
-	const defaultBanners: BannerItem[] = [
-		{
-			id: 1,
-			title: 'Run Beyond Limits',
-			desktopImageId: 'default-1',
-			desktopImage: '/assets/types/banner-1.webp',
-			mobileImage: '/assets/types/mobile-banner-1.webp',
-			displayOrder: 1,
-			isActive: 1,
-			linkUrl: ''
-		},
-		{
-			id: 2,
-			title: 'Built For Speed',
-			desktopImageId: 'default-2',
-			desktopImage: '/assets/types/banner-2.webp',
-			mobileImage: '/assets/types/mobile-banner-2.webp',
-			displayOrder: 2,
-			isActive: 1,
-			linkUrl: ''
-		}
-	];
-
 	let dynamicBanners = $state<BannerItem[]>([]);
 	let isMobile = $state(false);
 	let currentIndex = $state(0);
 
-	let activeBanners = $derived(
-		dynamicBanners.length > 0 ? dynamicBanners : defaultBanners
-	);
+	let activeBanners = $derived(dynamicBanners);
 
 	function getBannerImage(banner: BannerItem, mobile: boolean): string {
 		const raw = mobile && banner.mobileImage ? banner.mobileImage : banner.desktopImage;
