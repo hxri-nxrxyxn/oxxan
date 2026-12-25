@@ -129,6 +129,34 @@ db.exec(`
 	);
 `);
 
+// Safe migration for existing DBs where categories.imageId still has NOT NULL / FOREIGN KEY
+try {
+	const catTable = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'categories'").get();
+	if (catTable?.sql && (/FOREIGN\s+KEY/i.test(catTable.sql) || /imageId\s+TEXT\s+NOT\s+NULL/i.test(catTable.sql))) {
+		const fkWasOn = db.pragma('foreign_keys', { simple: true });
+		db.pragma('foreign_keys = OFF');
+		try {
+			db.transaction(() => {
+				db.exec(`
+					CREATE TABLE categories_new (
+						id TEXT PRIMARY KEY,
+						name TEXT NOT NULL,
+						imageId TEXT DEFAULT ''
+					);
+					INSERT INTO categories_new (id, name, imageId)
+					SELECT id, name, COALESCE(imageId, '') FROM categories;
+					DROP TABLE categories;
+					ALTER TABLE categories_new RENAME TO categories;
+				`);
+			})();
+		} finally {
+			db.pragma(`foreign_keys = ${fkWasOn ? 'ON' : 'OFF'}`);
+		}
+	}
+} catch (err) {
+	console.error('Failed to migrate categories table:', err);
+}
+
 // Safe migration for existing DBs that predate shoe sizes
 try {
 	const cols = db.prepare("PRAGMA table_info(order_items)").all();
